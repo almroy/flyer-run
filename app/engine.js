@@ -6,10 +6,10 @@ export const STORES = {
 };
 const SIZE = /(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?(?:\s*[\/-]\s*\d+(?:\.\d+)?)*)\s*(kg|g|ml|l|lb|oz)\b/i;
 const MULT = { kg: 1000, g: 1, l: 1000, ml: 1, lb: 453.6, oz: 28.35 };
-const nums = t => Math.max(...t.split(/[\/-]/).map(Number));
+const nums = (t, pick) => pick(...t.split(/[\/-]/).map(Number));
 
-// Size of one pack in the item's own unit, or null when the flyer doesn't say.
-export function packSize(text, kind) {
+// Size of one pack in the item's own unit, or null when the flyer doesn't say. A range like 1-2 kg gives the biggest unless told otherwise.
+export function packSize(text, kind, pick = Math.max) {
   if (kind === 'ct') {
     const m = text.match(/(?:pkg|pack) of (\d+)/i) || text.match(/\b(\d+)\s*['’]?s\b/i) || text.match(/\b(\d+)[\s-]*(?:pack|pk|ct)\b/i);
     return m ? +m[1] : null;
@@ -18,7 +18,7 @@ export function packSize(text, kind) {
   if (!m) return null;
   const u = m[3].toLowerCase();
   if ((kind === 'ml') !== (u === 'ml' || u === 'l')) return null;
-  return (m[1] ? +m[1] : 1) * nums(m[2]) * MULT[u];
+  return (m[1] ? +m[1] : 1) * nums(m[2], pick) * MULT[u];
 }
 
 const words = n => n.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2).map(w => w.replace(/(ies|es|s)$/, ''));
@@ -52,7 +52,8 @@ export function priceOffer(item, offer) {
   }
   const size = item.kind ? packSize(m.after, item.kind) ?? packSize(m.all, item.kind) : null;
   const packs = size ? Math.max(1, Math.round(item.qty * item.amount / size)) : item.qty;
-  return { ...base, cost: round(multiCost(packs, offer)), packs, sizeUnknown: !size && item.amount !== 1 };
+  return { ...base, cost: round(multiCost(packs, offer)), packs, sizeUnknown: !size && item.amount !== 1,
+    least: size ? packSize(m.after, item.kind, Math.min) ?? packSize(m.all, item.kind, Math.min) : null };
 }
 // Another chain's own brand can't be matched. The Loblaw stores (all but Walmart) share theirs.
 const houseBrand = o => o.store === 'walmart' && /great value|your fresh market|equate/i.test(o.offer.name);
@@ -85,7 +86,11 @@ export function compare(items, prices, data, day) {
       const full = round(reg.each * item.qty);
       // Only cheaper than usual counts as a sale, so a store is never punished for advertising an item.
       const use = priced.filter(o => o.cost < full).sort((a, b) => a.cost - b.cost)[0];
-      rows[s].push({ item, cost: use ? use.cost : full, saved: use ? round(Math.max(0, full - use.cost)) : 0,
+      // A bigger pack costs more today but less per unit. Shown as a tip, never counted in totals.
+      const now = use ? use.cost : full, need = item.qty * item.amount;
+      const bulk = priced.filter(o => o !== use && !o.swap && o.cost > now && o.least >= need * 1.25).map(o => ({ ...o, each: round(o.cost / o.least * item.amount), usual: round(now / item.qty) }))
+        .filter(o => o.each <= o.usual * 0.9).sort((a, b) => a.each - b.each)[0];
+      rows[s].push({ item, bulk, cost: use ? use.cost : full, saved: use ? round(Math.max(0, full - use.cost)) : 0,
         deal: use, base: reg.source, source: use ? 'sale' : reg.source, points: all.find(o => o.cost == null && o.offer.story) });
     }
   }

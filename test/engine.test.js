@@ -80,3 +80,13 @@ test('protein milk brands under the names they are sold by', () => {
   for (const n of ['Lactantia UltraPūr 2%, 1.5 L', 'LACTANTIA ULTRAPUR MILK, 1.5 L', 'Lactantia Ultra Pur', 'Natrel Plus 2% 2 L', 'NATREL 2% PLUS PROTEIN, 2 L', 'Neilson 2% ultrafiltered partly skimmed milk, 1 L', 'Neilson protein milk', 'Dairyland ultra-filtered skim milk', 'JOYYA', 'fairlife® milk, 1.5 L', 'PC® high protein milk']) assert.ok(p(n), n);
   for (const n of ['Lactantia PūrFiltre milk, 2 L', 'Lactantia butter 454 g', 'Neilson TruTaste milk, 4 L', 'Natrel lactose free', 'fairlife Core Power shake', 'Tide Ultra pure clean']) assert.equal(p(n), null, n);
 });
+test('bigger packs with a better unit price are a tip, not part of the total', () => {
+  const row = (id, name, price, x) => compare([item(id)], {}, data([O('nofrills', name, price, x)]), D).stores.find(s => s.id === 'nofrills').rows[0];
+  const e = row('eggs', "NO NAME MEDIUM WHITE EGGS, 30's", 6.98);
+  assert.equal(e.bulk.each, 2.79); assert.equal(e.bulk.usual, 4.5); assert.equal(e.cost, 4.5); assert.equal(e.saved, 0);
+  assert.equal(row('kale', 'Frozen kale 1 kg', 6).bulk.each, 3);
+  assert.equal(row('kale', 'Frozen kale 300 g', 2).cost, 4); // needs two, so no saving is claimed
+  assert.equal(row('kale', 'Frozen kale 1 kg', 9).bulk, undefined); // bigger but not better
+  assert.equal(row('kale', 'Frozen kale 500 g - 2 kg', 6).bulk, undefined); // may be the small one
+  assert.equal(row('butter', 'Butter, 454 g', 4).bulk, undefined); // already a normal sale
+});

@@ -29,6 +29,8 @@ let waiting = false;
 const typing = () => main.contains(document.activeElement) && /^(text|number)$/.test(document.activeElement.type);
 const gentleDraw = () => { if (typing()) waiting = true; else draw(); };
 main.addEventListener('focusout', () => setTimeout(() => { if (waiting && !typing()) draw(); }, 300));
+// Sizes never filter the flyers. They only make a small pack and a big one comparable.
+const sizeText = i => /^\d/.test(i.unit) ? `any size, compared per ${i.unit}` : i.unit;
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const sunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return d; };
 const nice = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -101,7 +103,8 @@ function week() {
   if (matching && pick) return matchScreen(r.stores.find(x => x.id === pick) || a);
   r.stores.find(x => x.id === (pick || a.id))?.match.forEach(m => [logoUrl(data.flyers[m.offer.flyer]), ...tiles(m.offer).map(t => t.url)].forEach(u => u && loadTile(u))); // ready before you lose signal
   const gap = b.total - a.total, close = gap < 5, s = r.stores.find(x => x.id === pick) || a;
-  const guess = a.rows.filter(x => x.base === 'placeholder').length, sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points);
+  const guess = a.rows.filter(x => x.base === 'placeholder').length, sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points), big = s.rows.filter(x => x.bulk);
+  const per = i => i.unit === 'each' ? 'each' : `per ${i.priceFor || i.unit}`;
   const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`)));
   return [...top,
     h('section.hero', {}, h('div', {}, close ? 'Close call, slight edge to' : 'Best place to shop'), h('h1', {}, a.name), h('div.big.num', {}, money(a.total)), h('div', {}, a.rows.some(x => x.base !== 'yours') ? `About ${money(a.without)} without sales, so roughly ${money(a.saved)} saved.` : `${money(a.without)} without sales. You save ${money(a.saved)}.`)),
@@ -113,6 +116,9 @@ function week() {
     r.unpriced.length > 0 && h('div.warn', {}, `Left out of every total (no price yet): ${r.unpriced.map(i => i.name).join(', ')}.`),
     h('h2', {}, 'Compare stores'), r.stores.map(x => h('button.store', { 'aria-pressed': String(x === s), onclick: () => { pick = x.id; draw(); } }, h('div', {}, h('b', {}, x.name), h('div.mute', {}, `${x.count('sale')} sale items, save ${money(x.saved)}`)), h('div.num', { style: 'text-align:right' }, h('b', {}, money(x.total)), x !== a && h('div.mute', {}, `+${money(x.total - a.total)}`)))),
     sales.length > 0 && [h('h2', {}, `On sale at ${s.name}`), sales.map(line)],
+    big.length > 0 && [h('h2', {}, 'Bigger packs, better value'), h('p.mute', {}, 'You pay more today but less for the amount you get. Not counted in the totals.'),
+      big.map(({ item, base, bulk: b }) => h('div.row', {}, pic(b.offer), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, b.offer.name),
+        h('div.mute', {}, [`Works out to ${money(b.each)} ${per(item)}, instead of ${base === 'yours' ? '' : 'about '}${money(b.usual)}`, b.offer.member && 'members only', b.check].filter(Boolean).join(' · '))), h('div.num', { style: 'text-align:right' }, money(b.cost))))],
     pts.length > 0 && [h('h2', {}, 'PC Optimum offers'), pts.map(x => h('div.row', {}, h('div.g', {}, h('div.n', {}, x.item.name), h('div.mute', {}, x.points.offer.name)), h('div', {}, x.points.offer.story)))],
     h('h2', {}, 'Everything else'), rest.map(line),
     h('p.mute', {}, `Flyers checked ${new Date(data.updated).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}`)];
@@ -156,7 +162,7 @@ function matchScreen(s) {
 function list() {
   const all = items(), n = all.filter(i => i.on).length, box = h('input', { type: 'text', placeholder: 'e.g. Pickles', 'aria-label': 'New item name', enterkeyhint: 'done', maxlength: 60 });
   const row = i => h(i.on ? 'div.row.on' : 'div.row', {},
-    h('label.g.tap', {}, h('input', { type: 'checkbox', checked: i.on, onchange: e => set(i.id, { on: e.target.checked }) }), h('span', {}, h('span.n', {}, i.name), h('span.mute', {}, i.unit))),
+    h('label.g.tap', {}, h('input', { type: 'checkbox', checked: i.on, onchange: e => set(i.id, { on: e.target.checked }) }), h('span', {}, h('span.n', {}, i.name), h('span.mute', {}, sizeText(i)))),
     editing ? h('button.btn.alt', { 'aria-label': `Rename ${i.name}`, onclick: () => rename(i) }, 'Rename') : i.on ? h('div.step', {}, h('button', { 'aria-label': `Fewer ${i.name}`, onclick: () => set(i.id, { qty: Math.max(1, i.qty - 1) }) }, '−'), h('span.num', {}, String(i.qty)), h('button', { 'aria-label': `More ${i.name}`, onclick: () => set(i.id, { qty: Math.min(99, i.qty + 1) }) }, '+'))
       : OWN.test(i.id) && h('button.btn.alt', { 'aria-label': `Delete ${i.name}`, onclick: () => change(Object.fromEntries(Object.keys(flatten({ items: { [i.id]: saved.items[i.id] || {} }, prices: { [i.id]: saved.prices[i.id] || {} }, custom: { [i.id]: '' } })).map(k => [k, null]))) }, 'Delete'));
   const tick = on => change(Object.fromEntries(all.map(i => [`items/${i.id}/on`, on])));
