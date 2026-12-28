@@ -70,7 +70,7 @@ export const STAPLES = [
   s('gfbuns', 'PC Gluten Free Hamburger Buns', '320 g bag of 4', 'ct', 4, 7.25, 'gluten.?free.*buns|buns.*gluten.?free', { exact: true, need: PC, not: '^(?![^]*burger)[^]*(hot dog|cinnamon|hot cross)', check: ['burger', 'check it’s the hamburger buns'] }),
 ];
 
-// Order of the sections on the List tab.
+// Order of the sections on the Home tab.
 export const GROUPS = {
   Produce: 'livelettuce haven babycarrot whiteonion redpep jalapeno cucumber tomato gronion bananas oranges strawb raspb blackb blueb',
   Meat: 'breast thighs beef salami lunchables',

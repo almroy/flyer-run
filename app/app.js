@@ -13,7 +13,8 @@ const h = (tag, props = {}, ...kids) => {
 };
 let saved = { items: {}, custom: {}, prices: {} }, data = null, error = '', tab = 'list', pick = null, matching = false, editing = false, when = 'today';
 try { saved = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
-if (trip()) tab = 'shop'; // reopening the app in the store goes straight back to the trip
+// The app always opens on Home. Only its own update, mid-trip, comes back to the Shopping screen.
+try { if (trip() && sessionStorage.getItem(KEY + '-back')) tab = 'shop'; sessionStorage.removeItem(KEY + '-back'); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { alert('This phone would not save the change. Turn off Private Browsing and try again.'); } };
 function trip() { return saved.custom._trip; }
 // `custom` holds your own items (c123: name) and new names for built-in ones (eggs: name).
@@ -55,7 +56,7 @@ function clean(x) {
 }
 function receive() {
   const hash = location.hash; if (!/^#[sj]=/.test(hash)) return;
-  if (hash[1] === 'j' && navigator.standalone === false) { alert('If Flyer Run is on your home screen: copy this page’s link, open the app from its icon, and tap Join at the bottom of the List tab.'); }
+  if (hash[1] === 'j' && navigator.standalone === false) { alert('If Flyer Run is on your home screen: copy this page’s link, open the app from its icon, and tap Join at the bottom of the Home tab.'); }
   history.replaceState(null, '', location.pathname);
   importCode(hash);
 }
@@ -106,7 +107,7 @@ function week() {
   if (r.stores.length < 2) {
     return [h('h1', {}, 'Waiting on flyers'), ...top, h('p.mute', {}, 'I won’t pick a store until at least two have flyers to compare.')];
   }
-  if (!a.rows.length && !r.unpriced.length) return [h('h1', {}, 'Nothing to compare yet'), ...top, h('p', {}, 'Tick what you need on the List tab, then tap Go.')];
+  if (!a.rows.length && !r.unpriced.length) return [h('h1', {}, 'Nothing to compare yet'), ...top, h('p', {}, 'Tick what you need on the Home tab, then tap Go.')];
   preload(r.stores.find(x => x.id === (pick || a.id)));
   const gap = b.total - a.total, close = gap < 5, s = r.stores.find(x => x.id === pick) || a;
   const sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points), big = s.rows.filter(x => x.bulk);
@@ -150,7 +151,7 @@ function shop() {
   return [h('h1', {}, `Shopping at ${name}`), h('p.mute', {}, `${got.length} of ${want.length} in the cart${s?.rows.length ? ` · about ${money(s.total)} in all` : ''}`),
     s && h('button.btn.pm', { disabled: !s.match.length, onclick: () => { matching = true; draw(true); } }, s.match.length ? `Price match: ${s.match.length} ad${s.match.length > 1 ? 's' : ''} to show` : 'Price match: no better ads right now'),
     data && !s && h('p.mute', {}, `No ${name} flyer for ${nice(day)}, so there are no prices here.`),
-    !want.length && h('p', {}, 'Nothing is ticked. Tick items on the List tab and they’ll show up here.'),
+    !want.length && h('p', {}, 'Nothing is ticked. Tick items on the Home tab and they’ll show up here.'),
     want.length > 0 && !left.length && h('p', {}, h('b', {}, 'That’s everything.')),
     sections.map(([g, ids]) => { const rows = ids.map(k => left.find(i => i.id === k)).filter(Boolean); return rows.length > 0 && [h('h2', {}, g), rows.map(row)]; }),
     got.length > 0 && [h('h2', {}, 'In the cart'), got.map(row)],
@@ -222,12 +223,12 @@ function list() {
 async function go() { tab = 'week'; matching = false; pick = null; data = null; draw(true); await load(); }
 // A new version is ready: load it by itself, but never mid-typing, while comparing stores, or with an ad on screen at the till.
 let newer = false, worker = null;
-function refresh() { if (newer && !typing() && !matching && !editing && tab !== 'week') { newer = false; location.reload(); } }
+function refresh() { if (newer && !typing() && !matching && !editing && tab !== 'week') { newer = false; try { if (tab === 'shop') sessionStorage.setItem(KEY + '-back', '1'); } catch {} location.reload(); } }
 function draw(jump) {
   waiting = false;
   if (tab === 'shop' && !trip()) { tab = 'list'; matching = false; } // finished on the other phone
   main.replaceChildren(...{ week, list, shop }[tab]().flat(3).filter(Boolean));
-  nav.replaceChildren(...[['list', 'List'], ['week', 'Best store'], trip() && ['shop', 'Shopping']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
+  nav.replaceChildren(...[['list', 'Home'], ['week', 'Best store'], trip() && ['shop', 'Shopping']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
   if (jump === true) { scrollTo(0, 0); refresh(); }
 }
 async function load() {
