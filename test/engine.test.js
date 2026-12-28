@@ -57,3 +57,9 @@ test('2 for $10 is not $10 each', () => {
   const o = O('zehrs', 'Butter 454 g', 10, { multi: 2, each: 6.29 }), q = qty => priceOffer({ ...item('butter'), qty }, o).cost;
   assert.deepEqual([q(1), q(2), q(3)], [6.29, 10, 16.29]);
 });
+test('protein milk is any brand and any size', () => {
+  const c = (name, price = 6) => priceOffer(item('protmilk'), O('walmart', name, price))?.cost;
+  for (const n of ['fairlife 2% ultrafiltered milk, 1.5 L', 'NEILSON TRUTASTE, 4 L, LACTOSE FREE MILK, 2 L OR PROTEIN MILK, 1.89 L', 'Joyya 2 L', 'Natrel Plus 2%, 2 L', 'High protein lactose free milk', 'Natrel milk with 18 g protein, 2 L']) assert.equal(c(n), 6, n);
+  assert.equal(c('Protein milk, 1 L', 3.5), 7); // two small cartons, so it can't look cheaper than it is
+  for (const n of ['Premier Protein Shakes', 'Protein bars milk chocolate', 'Whole milk 4 L', 'NATREL Fine-filtered milk', 'Milk protein powder']) assert.equal(c(n), undefined, n);
+});

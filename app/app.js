@@ -182,7 +182,7 @@ function list() {
 async function go() { tab = 'week'; matching = false; pick = null; data = null; draw(true); await load(); }
 function prices() {
   return [h('h1', {}, 'Regular prices'), h('p.mute', {}, 'Non-sale price for one unit at each store. Blanks are estimated.'),
-    items().map(i => h('div.row', {}, h('div.g', {}, h('div.n', {}, i.name), h('div.mute', {}, i.unit), h('div.stores', {}, Object.entries(STORES).map(([s, S]) => h('label', {}, S.name, h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 999, step: '0.01', value: saved.prices[i.id]?.[s], placeholder: i.typical ? `~${i.typical.toFixed(2)}` : '', onchange: e => { const v = +e.target.value; const ok = v > 0 && v <= 999; if (!ok) e.target.value = ''; change({ [`prices/${i.id}/${s}`]: ok ? v : null }, false); } })))))))];
+    items().map(i => h('div.row', {}, h('div.g', {}, h('div.n', {}, i.name), h('div.mute', {}, i.priceFor || i.unit), h('div.stores', {}, Object.entries(STORES).map(([s, S]) => h('label', {}, S.name, h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 999, step: '0.01', value: saved.prices[i.id]?.[s], placeholder: i.typical ? `~${i.typical.toFixed(2)}` : '', onchange: e => { const v = +e.target.value; const ok = v > 0 && v <= 999; if (!ok) e.target.value = ''; change({ [`prices/${i.id}/${s}`]: ok ? v : null }, false); } })))))))];
 }
 function draw(jump) {
   waiting = false;
