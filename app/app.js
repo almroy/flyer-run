@@ -220,12 +220,15 @@ function list() {
     h('div.go', {}, h('button.btn', { disabled: !n, onclick: go }, n ? `Go: check flyers for ${n} item${n > 1 ? 's' : ''}` : 'Tick something to start'))];
 }
 async function go() { tab = 'week'; matching = false; pick = null; data = null; draw(true); await load(); }
+// A new version is ready: load it by itself, but never mid-typing, while comparing stores, or with an ad on screen at the till.
+let newer = false, worker = null;
+function refresh() { if (newer && !typing() && !matching && !editing && tab !== 'week') { newer = false; location.reload(); } }
 function draw(jump) {
   waiting = false;
   if (tab === 'shop' && !trip()) { tab = 'list'; matching = false; } // finished on the other phone
   main.replaceChildren(...{ week, list, shop }[tab]().flat(3).filter(Boolean));
   nav.replaceChildren(...[['list', 'List'], ['week', 'Best store'], trip() && ['shop', 'Shopping']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
-  if (jump === true) scrollTo(0, 0);
+  if (jump === true) { scrollTo(0, 0); refresh(); }
 }
 async function load() {
   error = '';
@@ -235,5 +238,9 @@ async function load() {
   gentleDraw();
 }
 draw(); load(); receive(); live?.connect(); setInterval(() => live?.flush(), 15000); addEventListener('online', () => live?.connect()); addEventListener('hashchange', receive);
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; live?.connect(); if (tab === 'week') load(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; live?.connect(); refresh(); worker?.update().catch(() => {}); if (tab === 'week') load(); });
+if ('serviceWorker' in navigator) {
+  let had = navigator.serviceWorker.controller; // the very first install is not an update
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { newer = true; refresh(); } had = true; });
+  navigator.serviceWorker.register('sw.js').then(r => { worker = r; }).catch(() => {});
+}
