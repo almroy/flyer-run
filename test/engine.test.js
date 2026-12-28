@@ -5,7 +5,7 @@ import { flyerDates } from '../scripts/fetch-flyers.mjs';
 import { STAPLES, GROUPS } from '../app/staples.js';
 const item = id => STAPLES.find(s => s.id === id), D = '2026-12-28';
 const O = (store, name, price, x = {}) => ({ store, name, price, from: '2026-12-25', to: '2026-12-30', ...x });
-const data = offers => ({ offers, flyers: ['nofrills', 'walmart', 'superstore'].map(store => ({ store, from: '2026-12-25', to: '2026-12-30' })) });
+const data = offers => ({ offers, flyers: ['nofrills', 'walmart', 'superstore', 'zehrs'].map(store => ({ store, from: '2026-12-25', to: '2026-12-30' })) });
 test('pack sizes from real flyer names', () => {
   for (const [t, k, v] of [["EGGS, 30's", 'ct', 30], ['EGGS, 12 PACK', 'ct', 12], ['GREEN PEPPERS, PKG OF 4', 'ct', 4], ['BEEF, 2x450 g', 'g', 900], ['BARS, 300/400 G', 'g', 400], ['MILK, 1.89 L', 'ml', 1890], ['ORANGES, 3 LB BAG', 'g', 1360.8], ['BLACKBERRIES', 'g', null], ['MILK 2 L', 'g', null]]) { const g = packSize(t, k); assert.ok(g === v || Math.abs(g - v) < 0.01, `${t}: ${g}`); }
 });
@@ -35,8 +35,13 @@ test('price matching skips Walmart, house brands, and respects the cap', () => {
 });
 test('expired flyers are reported, not used', () => {
   const r = compare([item('butter')], {}, data([O('walmart', 'Butter 454 g', 1)]), '2027-01-03');
-  assert.equal(r.missing.length, 3); assert.equal(r.stores[0].saved, 0);
+  assert.equal(r.missing.length, 4); assert.equal(r.stores.length, 0);
 });
 test('flyer dates cross the new year', () => assert.deepEqual(flyerDates({ name: 'Weekly Flyer - Valid Thursday, December 31 - Wednesday, January 6', valid_from: '2026-12-31T00:00', valid_to: '2027-01-06T00:00' }), { from: '2026-12-31', to: '2027-01-06' }));
 test('every staple is in exactly one section', () => assert.deepEqual(Object.values(GROUPS).join(' ').split(' ').sort(), STAPLES.map(s => s.id).sort()));
 test('a sale row still records that its regular price was a guess', () => { const r = compare([item('butter')], {}, data([O('walmart', 'Butter 454 g', 4)]), D).stores[0].rows[0]; assert.equal(r.source, 'sale'); assert.equal(r.base, 'placeholder'); });
+test('a store without a flyer that day is left out, the rest still compare', () => {
+  const d = data([O('walmart', 'Butter 454 g', 4)]); d.flyers = d.flyers.filter(f => f.store !== 'zehrs');
+  const r = compare([item('butter')], {}, d, D);
+  assert.deepEqual(r.missing, ['zehrs']); assert.equal(r.stores.length, 3); assert.equal(r.stores[0].id, 'walmart');
+});

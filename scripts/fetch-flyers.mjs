@@ -1,10 +1,10 @@
-// Pulls the weekly flyers for the three stores and writes app/data/flyers.json.
+// Pulls the weekly flyers for each store and writes app/data/flyers.json.
 // Uses an unofficial Flipp feed. If anything looks wrong it exits non-zero and leaves the old file alone.
 import { writeFile } from 'node:fs/promises';
 import { STAPLES } from '../app/staples.js';
 import { matchType } from '../app/engine.js';
 const POSTAL = process.env.POSTAL_CODE || 'L2M1A1', API = 'https://backflipp.wishabi.com/flipp';
-const MERCHANT = { 'No Frills': 'nofrills', Walmart: 'walmart', 'Real Canadian Superstore': 'superstore' };
+const MERCHANT = { 'No Frills': 'nofrills', Walmart: 'walmart', 'Real Canadian Superstore': 'superstore', Zehrs: 'zehrs' };
 const get = async p => {
   for (let t = 0; ; t++) {
     try {
@@ -26,7 +26,9 @@ async function main() {
   const list = await get('flyers'), all = list.flyers || list;
   const chosen = all.filter(f => MERCHANT[f.merchant] && (/weekly/i.test(f.name) || /^flyer$/i.test(f.name.trim())));
   const missing = Object.keys(MERCHANT).filter(m => !chosen.some(f => f.merchant === m));
-  if (missing.length) throw new Error(`No weekly flyer found for: ${missing.join(', ')}`);
+  // One missing store shouldn't hold up the rest: the app says who was left out.
+  if (missing.length) console.log(`::warning::No weekly flyer found for: ${missing.join(', ')}`);
+  if (missing.length > Object.keys(MERCHANT).length - 2) throw new Error('Fewer than two stores have a flyer');
   const flyers = [], offers = [];
   for (const f of chosen) {
     const d = await get(`flyers/${f.id}`), items = d.items || d, store = MERCHANT[f.merchant], dates = flyerDates(f), seen = new Set();

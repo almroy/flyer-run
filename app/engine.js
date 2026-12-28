@@ -2,6 +2,7 @@ export const STORES = {
   nofrills: { name: 'No Frills', matches: true, cap: 4 },
   walmart: { name: 'Walmart', matches: false },
   superstore: { name: 'Superstore', matches: true },
+  zehrs: { name: 'Zehrs', matches: false },
 };
 const SIZE = /(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?(?:\s*[\/-]\s*\d+(?:\.\d+)?)*)\s*(kg|g|ml|l|lb|oz)\b/i;
 const MULT = { kg: 1000, g: 1, l: 1000, ml: 1, lb: 453.6, oz: 28.35 };
@@ -50,7 +51,7 @@ export function priceOffer(item, offer) {
   const packs = size ? Math.max(1, Math.round(item.qty * item.amount / size)) : item.qty;
   return { ...base, cost: round(packs * offer.price), packs, sizeUnknown: !size && item.amount !== 1 };
 }
-// Another chain's own brand can't be matched. No Frills and Superstore share theirs.
+// Another chain's own brand can't be matched. The Loblaw stores (all but Walmart) share theirs.
 const houseBrand = o => o.store === 'walmart' && /great value|your fresh market|equate/i.test(o.offer.name);
 export const round = n => Math.round(n * 100) / 100;
 export const activeOffers = (data, day) => data.offers.filter(o => o.from <= day && day <= o.to);
@@ -66,12 +67,12 @@ export function regular(item, store, prices) {
 }
 
 export function compare(items, prices, data, day) {
-  const offers = activeOffers(data, day), ids = Object.keys(STORES), best = {}, unpriced = [];
+  const offers = activeOffers(data, day), ids = storesWithFlyer(data, day), best = {}, unpriced = [];
   const list = items.filter(i => i.on !== false && i.qty > 0);
   const rows = Object.fromEntries(ids.map(s => [s, []]));
   for (const item of list) {
     best[item.id] = {};
-    if (!regular(item, ids[0], prices)) { unpriced.push(item); }
+    if (!regular(item, '', prices)) { unpriced.push(item); }
     for (const s of ids) {
       const all = offers.filter(o => o.store === s).map(o => priceOffer(item, o)).filter(Boolean);
       const priced = all.filter(o => o.cost != null).sort((a, b) => a.swap - b.swap || a.cost - b.cost);
@@ -97,5 +98,5 @@ export function compare(items, prices, data, day) {
     return { id: s, ...STORES[s], rows: r, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + m.gain, 0)),
       count: k => r.filter(x => x.source === k).length };
   }).sort((a, b) => a.total - b.total);
-  return { stores, unpriced, missing: ids.filter(s => !storesWithFlyer(data, day).includes(s)) };
+  return { stores, unpriced, missing: Object.keys(STORES).filter(s => !ids.includes(s)) };
 }

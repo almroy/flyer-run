@@ -91,9 +91,9 @@ function week() {
   if (!data) return [h('p.mute', {}, 'Checking the flyers…')];
   const day = when === 'today' ? iso(new Date()) : iso(sunday()), r = compare(items(), saved.prices, data, day), [a, b] = r.stores;
   const top = [h('div.seg', { role: 'group', 'aria-label': 'Shopping day' }, [['today', 'Today'], ['sunday', `Sunday, ${sunday().toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`]].map(([k, l]) => h('button', { 'aria-pressed': String(when === k), onclick: () => { when = k; pick = null; draw(); } }, l)))];
-  if (r.missing.length) {
-    top.push(h('div.warn', {}, `No flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}. New flyers usually appear Thursday or Friday.`));
-    return [h('h1', {}, 'Waiting on flyers'), ...top, h('p.mute', {}, 'I won’t pick a store until all three can be compared fairly.')];
+  if (r.missing.length) top.push(h('div.warn', {}, `Left out, no flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}. New flyers usually appear Thursday or Friday.`));
+  if (r.stores.length < 2) {
+    return [h('h1', {}, 'Waiting on flyers'), ...top, h('p.mute', {}, 'I won’t pick a store until at least two have flyers to compare.')];
   }
   if (!a.rows.length) return [h('h1', {}, 'Nothing to compare yet'), ...top, h('p', {}, r.unpriced.length ? `No price yet for ${r.unpriced.map(i => i.name).join(', ')}. Add one on the Prices tab.` : 'Tick what you need on the List tab, then tap Go.')];
   const gap = b.total - a.total, close = gap < 5, s = r.stores.find(x => x.id === pick) || a;
@@ -136,7 +136,7 @@ function list() {
 async function go() { tab = 'week'; pick = null; data = null; draw(true); await load(); }
 function prices() {
   return [h('h1', {}, 'Regular prices'), h('p.mute', {}, 'Non-sale price for one unit at each store. Blanks are estimated.'),
-    items().map(i => h('div.row', {}, h('div.g', {}, h('div.n', {}, i.name), h('div.mute', {}, i.unit), h('div.three', {}, Object.entries(STORES).map(([s, S]) => h('label', {}, S.name, h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 999, step: '0.01', value: saved.prices[i.id]?.[s], placeholder: i.typical ? `~${i.typical.toFixed(2)}` : '', onchange: e => { const v = +e.target.value; const ok = v > 0 && v <= 999; if (!ok) e.target.value = ''; change({ [`prices/${i.id}/${s}`]: ok ? v : null }, false); } })))))))];
+    items().map(i => h('div.row', {}, h('div.g', {}, h('div.n', {}, i.name), h('div.mute', {}, i.unit), h('div.stores', {}, Object.entries(STORES).map(([s, S]) => h('label', {}, S.name, h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 999, step: '0.01', value: saved.prices[i.id]?.[s], placeholder: i.typical ? `~${i.typical.toFixed(2)}` : '', onchange: e => { const v = +e.target.value; const ok = v > 0 && v <= 999; if (!ok) e.target.value = ''; change({ [`prices/${i.id}/${s}`]: ok ? v : null }, false); } })))))))];
 }
 function draw(jump) {
   waiting = false;
