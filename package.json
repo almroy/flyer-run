@@ -1,0 +1,1 @@
+{"name":"grocery-app","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"test":"node --test","flyers":"node scripts/fetch-flyers.mjs","start":"python3 -m http.server 8080 -d app"}}

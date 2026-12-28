@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { packSize, priceOffer, compare } from '../app/engine.js';
+import { flyerDates } from '../scripts/fetch-flyers.mjs';
+import { STAPLES } from '../app/staples.js';
+const item = id => STAPLES.find(s => s.id === id), D = '2026-12-28';
+const O = (store, name, price, x = {}) => ({ store, name, price, from: '2026-12-25', to: '2026-12-30', ...x });
+const data = offers => ({ offers, flyers: ['nofrills', 'walmart', 'superstore'].map(store => ({ store, from: '2026-12-25', to: '2026-12-30' })) });
+test('pack sizes from real flyer names', () => {
+  for (const [t, k, v] of [["EGGS, 30's", 'ct', 30], ['EGGS, 12 PACK', 'ct', 12], ['GREEN PEPPERS, PKG OF 4', 'ct', 4], ['BEEF, 2x450 g', 'g', 900], ['BARS, 300/400 G', 'g', 400], ['MILK, 1.89 L', 'ml', 1890], ['ORANGES, 3 LB BAG', 'g', 1360.8], ['BLACKBERRIES', 'g', null], ['MILK 2 L', 'g', null]]) { const g = packSize(t, k); assert.ok(g === v || Math.abs(g - v) < 0.01, `${t}: ${g}`); }
+});
+test('matches the right products and rejects lookalikes', () => {
+  assert.equal(priceOffer(item('eggs'), O('walmart', 'Kinder Surprise chocolate eggs', 6.77)), null);
+  assert.equal(priceOffer(item('butter'), O('nofrills', 'KRAFT PEANUT BUTTER, 1 KG', 5.97)), null);
+  assert.equal(priceOffer(item('beef'), O('nofrills', 'LEAN GROUND BEEF, 2x450 g', 8.88)), null);
+  assert.equal(priceOffer(item('beef'), O('nofrills', 'LEAN GROUND BEEF, 2x450 g', 8.88, { desc: 'grass fed' })).cost, 8.88);
+  assert.equal(priceOffer(item('strings'), O('nofrills', 'BLACK DIAMOND CHEESTRINGS OR SNACKS, 252/336 G', 6.5)).cost, 6.5);
+  assert.equal(priceOffer(item('cucumber'), O('superstore', "ENGLISH CUCUMBERS, 3'S", 4.5)).cost, 4.5);
+  assert.equal(priceOffer(item('cucumber'), O('walmart', 'Seedless cucumbers', 1.44)).cost, 2.88);
+});
+test('every item with no sale costs the same everywhere on placeholders', () => {
+  const r = compare(STAPLES, {}, data([]), D);
+  assert.equal(new Set(r.stores.map(s => s.total)).size, 1); assert.equal(r.stores[0].saved, 0);
+});
+test('totals add up, dear flyer prices are ignored, your prices win over guesses', () => {
+  const r = compare([item('butter'), item('eggs')], { eggs: { walmart: 4 } }, data([O('walmart', 'Butter 454 g', 4.97), O('nofrills', 'Eggs 12 pack', 6.5)]), D);
+  const w = r.stores.find(s => s.id === 'walmart'), n = r.stores.find(s => s.id === 'nofrills');
+  assert.equal(w.total, 8.97); assert.equal(w.saved, 1.03); assert.equal(w.without, 10);
+  assert.equal(n.total, 10); assert.equal(n.rows[1].source, 'estimate');
+});
+test('price matching skips Walmart, house brands, and respects the cap', () => {
+  const r = compare([item('marble'), item('butter')], {}, data([O('walmart', 'Black Diamond cheese block 400 g', 4.92), O('walmart', 'Great Value butter 454 g', 4), O('nofrills', 'BUTTER 454 G', 3)]), D);
+  assert.deepEqual(r.stores.find(s => s.id === 'nofrills').match.map(m => m.item.id), ['marble']);
+  assert.equal(r.stores.find(s => s.id === 'walmart').match.length, 0);
+});
+test('expired flyers are reported, not used', () => {
+  const r = compare([item('butter')], {}, data([O('walmart', 'Butter 454 g', 1)]), '2027-01-03');
+  assert.equal(r.missing.length, 3); assert.equal(r.stores[0].saved, 0);
+});
+test('flyer dates cross the new year', () => assert.deepEqual(flyerDates({ name: 'Weekly Flyer - Valid Thursday, December 31 - Wednesday, January 6', valid_from: '2026-12-31T00:00', valid_to: '2027-01-06T00:00' }), { from: '2026-12-31', to: '2027-01-06' }));

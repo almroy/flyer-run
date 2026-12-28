@@ -1,0 +1,101 @@
+export const STORES = {
+  nofrills: { name: 'No Frills', matches: true, cap: 4 },
+  walmart: { name: 'Walmart', matches: false },
+  superstore: { name: 'Superstore', matches: true },
+};
+const SIZE = /(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?(?:\s*[\/-]\s*\d+(?:\.\d+)?)*)\s*(kg|g|ml|l|lb|oz)\b/i;
+const MULT = { kg: 1000, g: 1, l: 1000, ml: 1, lb: 453.6, oz: 28.35 };
+const nums = t => Math.max(...t.split(/[\/-]/).map(Number));
+
+// Size of one pack in the item's own unit, or null when the flyer doesn't say.
+export function packSize(text, kind) {
+  if (kind === 'ct') {
+    const m = text.match(/(?:pkg|pack) of (\d+)/i) || text.match(/\b(\d+)\s*['’]?s\b/i) || text.match(/\b(\d+)[\s-]*(?:pack|pk|ct)\b/i);
+    return m ? +m[1] : null;
+  }
+  const m = text.match(SIZE);
+  if (!m) return null;
+  const u = m[3].toLowerCase();
+  if ((kind === 'ml') !== (u === 'ml' || u === 'l')) return null;
+  return (m[1] ? +m[1] : 1) * nums(m[2]) * MULT[u];
+}
+
+const words = n => n.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2).map(w => w.replace(/(ies|es|s)$/, ''));
+
+export function matchType(item, offer) {
+  const n = offer.name.replace(/[®™]/g, ''), all = n + ' ' + (offer.desc || '');
+  if (item.not && new RegExp(item.not, 'i').test(n)) return null;
+  if (item.need && !new RegExp(item.need, 'i').test(all)) return null;
+  if (item.match) {
+    let m = n.match(new RegExp(item.match, 'i'));
+    if (m) return { swap: false, after: n.slice(m.index), all };
+    m = item.swap && n.match(new RegExp(item.swap, 'i'));
+    return m ? { swap: true, after: n.slice(m.index), all } : null;
+  }
+  // Items typed in by hand: every word must appear. Always shown as "check it".
+  const w = words(item.name);
+  return w.length && w.every(x => n.toLowerCase().includes(x)) ? { swap: true, after: n, all } : null;
+}
+
+export function priceOffer(item, offer) {
+  const m = matchType(item, offer);
+  if (!m) return null;
+  const base = { offer, swap: m.swap };
+  if (offer.price == null) return { ...base, cost: null };
+  if (offer.per === 'lb') {
+    if (item.kind !== 'g') return null;
+    return { ...base, cost: round(offer.price * item.qty * item.amount / 453.6), packs: null };
+  }
+  const size = item.kind ? packSize(m.after, item.kind) ?? packSize(m.all, item.kind) : null;
+  const packs = size ? Math.max(1, Math.round(item.qty * item.amount / size)) : item.qty;
+  return { ...base, cost: round(packs * offer.price), packs, sizeUnknown: !size && item.amount !== 1 };
+}
+// Another chain's own brand can't be matched. No Frills and Superstore share theirs.
+const houseBrand = o => o.store === 'walmart' && /great value|your fresh market|equate/i.test(o.offer.name);
+export const round = n => Math.round(n * 100) / 100;
+export const activeOffers = (data, day) => data.offers.filter(o => o.from <= day && day <= o.to);
+export const storesWithFlyer = (data, day) => Object.keys(STORES).filter(s => data.flyers.some(f => f.store === s && f.from <= day && day <= f.to));
+
+// Regular price: yours for this store > average of yours elsewhere > placeholder.
+export function regular(item, store, prices) {
+  const p = prices[item.id] || {};
+  if (p[store] > 0) return { each: p[store], source: 'yours' };
+  const o = Object.values(p).filter(v => v > 0);
+  if (o.length) return { each: o.reduce((a, b) => a + b) / o.length, source: 'estimate' };
+  return item.typical > 0 ? { each: item.typical, source: 'placeholder' } : null;
+}
+
+export function compare(items, prices, data, day) {
+  const offers = activeOffers(data, day), ids = Object.keys(STORES), best = {}, unpriced = [];
+  const list = items.filter(i => i.on !== false && i.qty > 0);
+  const rows = Object.fromEntries(ids.map(s => [s, []]));
+  for (const item of list) {
+    best[item.id] = {};
+    if (!regular(item, ids[0], prices)) { unpriced.push(item); }
+    for (const s of ids) {
+      const all = offers.filter(o => o.store === s).map(o => priceOffer(item, o)).filter(Boolean);
+      const priced = all.filter(o => o.cost != null).sort((a, b) => a.swap - b.swap || a.cost - b.cost);
+      best[item.id][s] = priced[0];
+      const reg = regular(item, s, prices);
+      if (!reg) continue;
+      const full = round(reg.each * item.qty);
+      // Only cheaper than usual counts as a sale, so a store is never punished for advertising an item.
+      const use = priced.filter(o => o.cost < full).sort((a, b) => a.cost - b.cost)[0];
+      rows[s].push({ item, cost: use ? use.cost : full, saved: use ? round(Math.max(0, full - use.cost)) : 0,
+        deal: use, source: use ? 'sale' : reg.source, points: all.find(o => o.cost == null && o.offer.story) });
+    }
+  }
+  const stores = ids.map(s => {
+    const r = rows[s], total = round(r.reduce((a, x) => a + x.cost, 0)), saved = round(r.reduce((a, x) => a + x.saved, 0));
+    let match = [];
+    if (STORES[s].matches) {
+      match = r.flatMap(x => {
+        const c = ids.filter(o => o !== s).map(o => best[x.item.id][o] && { ...best[x.item.id][o], store: o }).filter(o => o && !o.swap && !o.sizeUnknown && !o.offer.member && x.cost - o.cost >= 0.25 && !houseBrand(o)).sort((a, b) => a.cost - b.cost)[0];
+        return c ? [{ item: x.item, ...c, gain: round(x.cost - c.cost), sure: x.source === 'sale' || x.source === 'yours' }] : [];
+      }).sort((a, b) => b.gain - a.gain).slice(0, STORES[s].cap || Infinity);
+    }
+    return { id: s, ...STORES[s], rows: r, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + m.gain, 0)),
+      count: k => r.filter(x => x.source === k).length };
+  }).sort((a, b) => a.total - b.total);
+  return { stores, unpriced, missing: ids.filter(s => !storesWithFlyer(data, day).includes(s)) };
+}
