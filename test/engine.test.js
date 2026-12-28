@@ -39,3 +39,4 @@ test('expired flyers are reported, not used', () => {
 });
 test('flyer dates cross the new year', () => assert.deepEqual(flyerDates({ name: 'Weekly Flyer - Valid Thursday, December 31 - Wednesday, January 6', valid_from: '2026-12-31T00:00', valid_to: '2027-01-06T00:00' }), { from: '2026-12-31', to: '2027-01-06' }));
 test('every staple is in exactly one section', () => assert.deepEqual(Object.values(GROUPS).join(' ').split(' ').sort(), STAPLES.map(s => s.id).sort()));
+test('a sale row still records that its regular price was a guess', () => { const r = compare([item('butter')], {}, data([O('walmart', 'Butter 454 g', 4)]), D).stores[0].rows[0]; assert.equal(r.source, 'sale'); assert.equal(r.base, 'placeholder'); });

@@ -82,7 +82,7 @@ export function compare(items, prices, data, day) {
       // Only cheaper than usual counts as a sale, so a store is never punished for advertising an item.
       const use = priced.filter(o => o.cost < full).sort((a, b) => a.cost - b.cost)[0];
       rows[s].push({ item, cost: use ? use.cost : full, saved: use ? round(Math.max(0, full - use.cost)) : 0,
-        deal: use, source: use ? 'sale' : reg.source, points: all.find(o => o.cost == null && o.offer.story) });
+        deal: use, base: reg.source, source: use ? 'sale' : reg.source, points: all.find(o => o.cost == null && o.offer.story) });
     }
   }
   const stores = ids.map(s => {
