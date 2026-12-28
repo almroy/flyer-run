@@ -147,7 +147,7 @@ function draw(jump) {
 async function load() {
   error = '';
   try { const r = await fetch('data/flyers.json', { cache: 'no-cache' }); if (!r.ok) throw 0; data = await r.json(); } catch { error = 'Check your connection and try again.'; }
-  draw();
+  gentleDraw();
 }
 draw(); load(); receive(); live?.connect(); setInterval(() => live?.flush(), 15000); addEventListener('online', () => live?.connect()); addEventListener('hashchange', receive);
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; live?.connect(); if (tab === 'week') load(); });
