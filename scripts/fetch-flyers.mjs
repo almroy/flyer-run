@@ -22,6 +22,17 @@ export function flyerDates(f) {
   const y = +f.valid_from.slice(0, 4);
   return { from: `${y}-${d[0]}`, to: `${d[1] < d[0] ? y + 1 : y}-${d[1]}` };
 }
+// The part of the flyer page to show a cashier: the item plus enough around it to include the price.
+export function viewOf(i, pages) {
+  const cx = (i.left + i.right) / 2, pg = pages?.find(p => cx >= p.left && cx <= p.right);
+  if (!pg || ![i.left, i.right, i.top, i.bottom].every(Number.isFinite)) return null;
+  const top = 0 - pg.top, H = pg.top - pg.bottom, W = pg.right - pg.left, iw = i.right - i.left, ih = i.top - i.bottom;
+  const w = Math.min(W, Math.max(760, iw * 1.3)), h = Math.min(H, Math.max(620, ih * 1.6));
+  const at = (mid, size, lo, len) => Math.min(Math.max(mid - size / 2, lo), lo + len - size);
+  const x = at(cx, w, pg.left, W), y = at(-(i.top + i.bottom) / 2, h, top, H);
+  const [X, Y, w2, h2] = [x, y, w, h].map(Math.round);
+  return { x: X, y: Y, w: w2, h: h2, item: [i.left - X, -i.top - Y, iw, ih].map(Math.round) };
+}
 async function main() {
   const list = await get('flyers'), all = list.flyers || list;
   const chosen = all.filter(f => MERCHANT[f.merchant] && (/weekly/i.test(f.name) || /^flyer$/i.test(f.name.trim())));
@@ -33,13 +44,13 @@ async function main() {
   for (const f of chosen) {
     const d = await get(`flyers/${f.id}`), items = d.items || d, store = MERCHANT[f.merchant], dates = flyerDates(f), seen = new Set();
     if (!Array.isArray(items) || items.length < 20) throw new Error(`${f.merchant} flyer looks empty`);
-    flyers.push({ store, name: f.name, ...dates });
+    const flyer = flyers.push({ store, name: f.name, ...dates, path: f.path, width: f.width, height: f.height, zoom: (f.resolutions || []).length - 1 }) - 1;
     for (const i of items) {
       const key = `${(i.name || '').toLowerCase()}|${i.price}`;
       if (!i.name || seen.has(key)) continue;
       seen.add(key);
       offers.push({ id: i.id, store, name: i.name, price: Number(i.price) || null, from: dates.from,
-        to: i.valid_to && i.valid_to < f.valid_to ? day(i.valid_to) : dates.to, img: i.cutout_image_url || null });
+        to: i.valid_to && i.valid_to < f.valid_to ? day(i.valid_to) : dates.to, img: i.cutout_image_url || null, flyer, view: viewOf(i, d.pages) });
     }
   }
   // Sizes, per-pound pricing and member prices only exist on the detail record. Fetch it for list items only.
@@ -49,8 +60,12 @@ async function main() {
     o.price = Number(i.current_price) || null;
     o.desc = i.description || ''; o.story = i.sale_story || ''; o.note = i.disclaimer_text || '';
     if (/\blb\b/i.test(i.price_text || '')) o.per = 'lb';
+    // "2/ $10 or $6.29 EA."
+    const multi = (i.pre_price_text || '').match(/^\s*(\d+)\s*(?:\/|for)/i);
+    if (multi && +multi[1] > 1) { o.multi = +multi[1]; o.each = +(i.price_text || '').match(/\$?(\d+\.\d\d)\s*ea/i)?.[1] || null; }
     if (/member price/i.test(`${i.pre_price_text} ${i.sale_story}`)) o.member = true;
   }
+  for (const o of offers) if (!want.includes(o)) delete o.view;
   if (offers.filter(o => o.price).length < 100) throw new Error('Too few prices: the feed may have changed');
   await writeFile(new URL('../app/data/flyers.json', import.meta.url), JSON.stringify({ updated: new Date().toISOString(), flyers, offers }));
   console.log(flyers, `${offers.length} offers, ${want.length} checked in detail`);

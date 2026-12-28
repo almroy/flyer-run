@@ -1,5 +1,5 @@
 export const STORES = {
-  nofrills: { name: 'No Frills', matches: true, cap: 4 },
+  nofrills: { name: 'No Frills', matches: true },
   walmart: { name: 'Walmart', matches: false },
   superstore: { name: 'Superstore', matches: true },
   zehrs: { name: 'Zehrs', matches: false },
@@ -38,6 +38,9 @@ export function matchType(item, offer) {
   return w.length && w.every(x => n.toLowerCase().includes(x)) ? { swap: true, after: n, all } : null;
 }
 
+// "2 for $10" only applies to full sets; the rest are at the single price.
+const multiCost = (n, { price, multi: m, each }) => m ? Math.floor(n / m) * price + (n % m) * (each || price / m) : n * price;
+
 export function priceOffer(item, offer) {
   const m = matchType(item, offer);
   if (!m) return null;
@@ -49,7 +52,7 @@ export function priceOffer(item, offer) {
   }
   const size = item.kind ? packSize(m.after, item.kind) ?? packSize(m.all, item.kind) : null;
   const packs = size ? Math.max(1, Math.round(item.qty * item.amount / size)) : item.qty;
-  return { ...base, cost: round(packs * offer.price), packs, sizeUnknown: !size && item.amount !== 1 };
+  return { ...base, cost: round(multiCost(packs, offer)), packs, sizeUnknown: !size && item.amount !== 1 };
 }
 // Another chain's own brand can't be matched. The Loblaw stores (all but Walmart) share theirs.
 const houseBrand = o => o.store === 'walmart' && /great value|your fresh market|equate/i.test(o.offer.name);
@@ -91,11 +94,15 @@ export function compare(items, prices, data, day) {
     let match = [];
     if (STORES[s].matches) {
       match = r.flatMap(x => {
-        const c = ids.filter(o => o !== s).map(o => best[x.item.id][o] && { ...best[x.item.id][o], store: o }).filter(o => o && !o.swap && !o.sizeUnknown && !o.offer.member && x.cost - o.cost >= 0.25 && !houseBrand(o)).sort((a, b) => a.cost - b.cost)[0];
+        const c = ids.filter(o => o !== s && best[x.item.id][o]).map(o => ({ ...best[x.item.id][o], store: o }))
+          .filter(o => !o.swap && !o.offer.member && x.cost - o.cost >= 0.25 && !houseBrand(o))
+          // Same-owner flyers may not count as a competitor, and an unknown size can't be proven identical.
+          .map(o => ({ ...o, iffy: o.store !== 'walmart' ? 'same owner' : o.sizeUnknown ? 'size not in flyer' : '' }))
+          .sort((a, b) => !!a.iffy - !!b.iffy || a.cost - b.cost)[0];
         return c ? [{ item: x.item, ...c, gain: round(x.cost - c.cost), sure: x.source === 'sale' || x.source === 'yours' }] : [];
-      }).sort((a, b) => b.gain - a.gain).slice(0, STORES[s].cap || Infinity);
+      }).sort((a, b) => !!a.iffy - !!b.iffy || b.gain - a.gain);
     }
-    return { id: s, ...STORES[s], rows: r, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + m.gain, 0)),
+    return { id: s, ...STORES[s], rows: r, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + (m.iffy ? 0 : m.gain), 0)),
       count: k => r.filter(x => x.source === k).length };
   }).sort((a, b) => a.total - b.total);
   return { stores, unpriced, missing: Object.keys(STORES).filter(s => !ids.includes(s)) };

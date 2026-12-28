@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { packSize, priceOffer, compare } from '../app/engine.js';
-import { flyerDates } from '../scripts/fetch-flyers.mjs';
+import { flyerDates, viewOf } from '../scripts/fetch-flyers.mjs';
 import { STAPLES, GROUPS } from '../app/staples.js';
 const item = id => STAPLES.find(s => s.id === id), D = '2026-12-28';
 const O = (store, name, price, x = {}) => ({ store, name, price, from: '2026-12-25', to: '2026-12-30', ...x });
@@ -28,7 +28,7 @@ test('totals add up, dear flyer prices are ignored, your prices win over guesses
   assert.equal(w.total, 8.97); assert.equal(w.saved, 1.03); assert.equal(w.without, 10);
   assert.equal(n.total, 10); assert.equal(n.rows[1].source, 'estimate');
 });
-test('price matching skips Walmart, house brands, and respects the cap', () => {
+test('price matching skips Walmart, and house brands', () => {
   const r = compare([item('marble'), item('butter')], {}, data([O('walmart', 'Black Diamond cheese block 400 g', 4.92), O('walmart', 'Great Value butter 454 g', 4), O('nofrills', 'BUTTER 454 G', 3)]), D);
   assert.deepEqual(r.stores.find(s => s.id === 'nofrills').match.map(m => m.item.id), ['marble']);
   assert.equal(r.stores.find(s => s.id === 'walmart').match.length, 0);
@@ -44,4 +44,16 @@ test('a store without a flyer that day is left out, the rest still compare', () 
   const d = data([O('walmart', 'Butter 454 g', 4)]); d.flyers = d.flyers.filter(f => f.store !== 'zehrs');
   const r = compare([item('butter')], {}, d, D);
   assert.deepEqual(r.missing, ['zehrs']); assert.equal(r.stores.length, 3); assert.equal(r.stores[0].id, 'walmart');
+});
+test('sister-store and unsized ads are marked doubtful and not counted', () => {
+  const r = compare([item('marble'), item('blueb')], {}, data([O('superstore', 'Cracker cheese block 400 g', 3), O('walmart', 'Blueberries', 3)]), D).stores.find(s => s.id === 'nofrills');
+  assert.deepEqual(r.match.map(m => m.iffy).sort(), ['same owner', 'size not in flyer']); assert.equal(r.matchGain, 0);
+});
+test('flyer view stays on its own page and contains the item', () => {
+  const v = viewOf({ left: 20, right: 300, top: -10, bottom: -200 }, [{ left: 0, right: 1560, top: 0, bottom: -4096 }]);
+  assert.deepEqual([v.x, v.y, v.w, v.h], [0, 0, 760, 620]); assert.deepEqual(v.item, [20, 10, 280, 190]);
+});
+test('2 for $10 is not $10 each', () => {
+  const o = O('zehrs', 'Butter 454 g', 10, { multi: 2, each: 6.29 }), q = qty => priceOffer({ ...item('butter'), qty }, o).cost;
+  assert.deepEqual([q(1), q(2), q(3)], [6.29, 10, 16.29]);
 });

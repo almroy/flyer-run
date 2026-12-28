@@ -7,3 +7,4 @@
 - Never rename or reuse item ids in `app/staples.js`: saved ticks and prices are stored under them.
 - The live database holds a real family list. Test only on lists you create, and delete them afterwards.
 - This repository is public. Never commit invite links, list codes or personal details.
+- Flyer page tiles count rows from the bottom. After touching the price match pictures, look at them: automated checks can't tell a wrong picture from a right one.
