@@ -44,7 +44,8 @@ export const STAPLES = [
   s('borax', 'Borax', '2 kg box', 'g', 2000, 8, '\\bborax\\b'),
   s('tide', 'Tide powder, cold water', 'box', 'ct', 1, 20, 'tide.*powder'),
   s('buns', 'Hamburger buns', '8-pack', 'ct', 8, 3.5, 'burger[^,]{0,20} buns|\\bbuns 8', { not: 'gluten' }),
-  s('gfbuns', 'Hamburger buns, gluten-free', '4-pack', 'ct', 4, 7, 'gluten.?free.*buns|buns.*gluten.?free'),
+  // One exact product on purpose: never add a swap here.
+  s('gfbuns', 'PC Gluten Free Hamburger Buns', '320 g bag of 4', 'ct', 4, 7.25, 'gluten.?free.*buns|buns.*gluten.?free', { exact: true, need: '(^|[a-z,] ?)pc\\b|president.{0,2}s choice', not: '^(?![^]*burger)[^]*(hot dog|cinnamon|hot cross)', check: ['burger', 'check it’s the hamburger buns'] }),
 ];
 
 // Order of the sections on the List tab.

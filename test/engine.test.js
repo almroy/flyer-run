@@ -73,7 +73,7 @@ test('yogurt, thighs and spaghetti: wrong kinds are rejected, silent ads get a r
   assert.equal(p('spag', 'BARILLA PASTA, 340-410G OR CATELLI PASTA SAUCE, 860ML').cost, 6); assert.equal(p('spag', 'Italpasta spaghetti 900 g').check, '');
   for (const n of ['Catelli pasta sauce', 'Spaghetti squash', 'Gluten free spaghetti 340 g']) assert.equal(p('spag', n), null, n);
   assert.ok(p('gfspag', 'Gluten free spaghetti 340 g')); assert.equal(p('gfspag', 'Spaghetti 900 g'), null);
-  assert.equal(p('buns', 'Gluten free hamburger buns'), null); assert.ok(p('gfbuns', 'Gluten free hamburger buns')); assert.ok(p('buns', "Hamburger or hot dog buns 8's"));
+  assert.equal(p('buns', 'Gluten free hamburger buns'), null); assert.ok(p('gfbuns', 'PC® gluten free hamburger buns')); assert.ok(p('buns', "Hamburger or hot dog buns 8's"));
 });
 test('protein milk brands under the names they are sold by', () => {
   const p = name => priceOffer(item('protmilk'), O('walmart', name, 6));
@@ -97,4 +97,10 @@ test('potato patties: only the exact McCain product, never a substitute', () => 
   for (const n of ['Cavendish Farms hash brown patties or onion rings', 'McCain Superfries, 650 g', 'McCain hash brown patties 1.2 kg', 'Savoury herb potato patties', 'CAVENDISH FRIES, WEDGES, HASHBROWNS']) assert.equal(p(n), null, n);
   assert.match(p('McCain 9 Minute No Flip Potato Patties, 600 g').check, /Savoury Herb/); // the plain kind
   assert.equal(item('hashbrown').swap, undefined);
+});
+test('gluten-free buns: only the PC ones', () => {
+  const p = name => priceOffer(item('gfbuns'), O('nofrills', name, 6));
+  for (const n of ["PC® GLUTEN FREE HAMBURGER BUNS, 4'S", 'President’s Choice Gluten Free Hamburger Buns, 320 g', 'SCHAR BREAD OR PC® GLUTEN-FREE HAMBURGER OR HOT DOG BUNS']) { assert.equal(p(n).check, '', n); assert.equal(p(n).cost, 6, n); }
+  assert.match(p('PC® GLUTEN FREE BREAD OR BUNS').check, /hamburger/);
+  for (const n of ['Promise gluten free hamburger buns', 'Gluten free hamburger buns, 4 PC', 'PC® hamburger buns 8’s', 'PC® GLUTEN FREE HOT DOG BUNS', 'PC® GLUTEN FREE CINNAMON BUNS']) assert.equal(p(n), null, n);
 });
