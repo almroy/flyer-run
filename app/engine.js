@@ -57,8 +57,8 @@ export function priceOffer(item, offer) {
     least: size ? packSize(m.after, item.kind, Math.min) ?? packSize(m.all, item.kind, Math.min) : null };
 }
 // Another chain's own brand can't be matched. The Loblaw stores share theirs.
-const HOUSE = { walmart: /great value|your fresh market|equate/i, sobeys: /compliments|panache/i };
-const houseBrand = o => !!HOUSE[o.store]?.test(o.offer.name);
+const LOBLAW = /\bpc\b[®™ ]|president.{0,2}s choice|no name|farmer.{0,2}s market|life at home/i, HOUSE = { walmart: /great value|your fresh market|equate|our finest/i, sobeys: /compliments|panache/i };
+const houseBrand = (o, at) => STORES[o.store].loblaw ? !STORES[at].loblaw && LOBLAW.test(o.offer.name) : !!HOUSE[o.store]?.test(o.offer.name);
 export const round = n => Math.round(n * 100) / 100;
 export const activeOffers = (data, day) => data.offers.filter(o => o.from <= day && day <= o.to);
 export const storesWithFlyer = (data, day) => Object.keys(STORES).filter(s => data.flyers.some(f => f.store === s && f.from <= day && day <= f.to));
@@ -98,17 +98,15 @@ export function compare(items, prices, data, day) {
   }
   const stores = ids.map(s => {
     const r = rows[s], total = round(r.reduce((a, x) => a + x.cost, 0)), saved = round(r.reduce((a, x) => a + x.saved, 0));
-    let match = [];
-    if (STORES[s].matches) {
-      match = r.flatMap(x => {
-        const c = ids.filter(o => o !== s && best[x.item.id][o]).map(o => ({ ...best[x.item.id][o], store: o }))
-          .filter(o => !o.swap && !o.offer.member && x.cost - o.cost >= 0.25 && !houseBrand(o))
-          // Same-owner flyers may not count as a competitor, and an unknown size or variety can't be proven identical.
-          .map(o => ({ ...o, iffy: STORES[o.store].loblaw ? 'same owner' : o.sizeUnknown ? 'size not in flyer' : o.check ? 'kind not in flyer' : '' }))
-          .sort((a, b) => !!a.iffy - !!b.iffy || a.cost - b.cost)[0];
-        return c ? [{ item: x.item, ...c, gain: round(x.cost - c.cost), sure: x.source === 'sale' || x.source === 'yours' }] : [];
-      }).sort((a, b) => !!a.iffy - !!b.iffy || b.gain - a.gain);
-    }
+    // Ads from every other store. `matches` only says whether this store is known to honour them.
+    const match = r.flatMap(x => {
+      const c = ids.filter(o => o !== s && best[x.item.id][o]).map(o => ({ ...best[x.item.id][o], store: o }))
+        .filter(o => !o.swap && !o.offer.member && x.cost - o.cost >= 0.25 && !houseBrand(o, s))
+        // Same-owner flyers may not count as a competitor, and an unknown size or variety can't be proven identical.
+        .map(o => ({ ...o, iffy: STORES[s].loblaw && STORES[o.store].loblaw ? 'same owner' : o.sizeUnknown ? 'size not in flyer' : o.check ? 'kind not in flyer' : '' }))
+        .sort((a, b) => !!a.iffy - !!b.iffy || a.cost - b.cost)[0];
+      return c ? [{ item: x.item, ...c, gain: round(x.cost - c.cost), sure: x.source === 'sale' || x.source === 'yours' }] : [];
+    }).sort((a, b) => !!a.iffy - !!b.iffy || b.gain - a.gain);
     return { id: s, ...STORES[s], rows: r, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + (m.iffy ? 0 : m.gain), 0)),
       count: k => r.filter(x => x.source === k).length };
   }).sort((a, b) => a.total - b.total);

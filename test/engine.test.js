@@ -28,10 +28,10 @@ test('totals add up, dear flyer prices are ignored, your prices win over guesses
   assert.equal(w.total, 8.97); assert.equal(w.saved, 1.03); assert.equal(w.without, 10);
   assert.equal(n.total, 10); assert.equal(n.rows[1].source, 'estimate');
 });
-test('price matching skips Walmart, and house brands', () => {
+test('price matching skips house brands', () => {
   const r = compare([item('marble'), item('butter')], {}, data([O('walmart', 'Black Diamond cheese block 400 g', 4.92), O('walmart', 'Great Value butter 454 g', 4), O('nofrills', 'BUTTER 454 G', 3)]), D);
   assert.deepEqual(r.stores.find(s => s.id === 'nofrills').match.map(m => m.item.id), ['marble']);
-  assert.equal(r.stores.find(s => s.id === 'walmart').match.length, 0);
+  assert.deepEqual(r.stores.find(s => s.id === 'walmart').match.map(m => [m.item.id, m.store, m.iffy]), [['butter', 'nofrills', '']]);
 });
 test('expired flyers are reported, not used', () => {
   const r = compare([item('butter')], {}, data([O('walmart', 'Butter 454 g', 1)]), '2027-01-03');
@@ -135,4 +135,9 @@ test('carrots, onions, lettuce, filters, dressing: as the flyers word them', () 
   for (const [id, n] of [['babycarrot', 'MINI CUCUMBERS, PKG OF 6, CARROTS OR YELLOW ONIONS, 3 LB BAG'], ['whiteonion', 'RED ONIONS'], ['whiteonion', 'White cheddar and onion chips'], ['livelettuce', 'Boston living lettuce'], ['haven', 'GOODLEAF Salad Greens, 113 g'], ['haven', 'Haven Greens Crunch Salad Kit'], ['crisponion', 'French’s crispy fried onions'], ['crisponion', 'PC® CRISPY ONION RINGS'], ['filters', 'HAUZ 5 Cup Coffee Maker, Reusable Filter'], ['soy', 'Kikkoman gluten free soy sauce'], ['krafgreek', 'Renee’s Greek dressing'], ['krafgreek', 'KRAFT SALAD DRESSING'], ['krafgreek', 'Kraft Greek Feta dressing, 425 mL']]) assert.equal(p(id, n), null, n);
   assert.equal(priceOffer(item('krafgreek'), O('walmart', 'Kraft salad dressing', 3.24, { desc: 'Each. 425 mL.' })), null); // this kind comes in 355 ml
   const m = compare([item('krafgreek')], {}, data([O('walmart', 'Kraft salad dressing, 355 ml', 3)]), D).stores.find(s => s.id === 'nofrills'); assert.equal(m.match[0].iffy, 'kind not in flyer'); assert.equal(m.matchGain, 0);
+});
+test('every store gets ads from all the others, except brands it cannot sell', () => {
+  const r = compare([item('butter'), item('blackb'), item('bleach')], {}, data([O('nofrills', 'PC® BUTTER, 454 G', 3), O('sobeys', 'Blackberries, 170 g', 2), O('zehrs', 'CLOROX BLEACH 2.4 L', 3)]), D), m = id => r.stores.find(s => s.id === id).match.map(x => `${x.item.id}:${x.store}:${x.iffy}`).sort();
+  assert.deepEqual(m('walmart'), ['blackb:sobeys:', 'bleach:zehrs:']); assert.deepEqual(m('sobeys'), ['bleach:zehrs:']);
+  assert.deepEqual(m('superstore'), ['blackb:sobeys:', 'bleach:zehrs:same owner', 'butter:nofrills:same owner']); assert.deepEqual(m('zehrs'), ['blackb:sobeys:', 'butter:nofrills:same owner']);
 });

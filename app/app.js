@@ -128,7 +128,7 @@ function week() {
 // The trip: everything ticked on the list, in the order of the list, with this store's prices when there are any.
 function shop() {
   const id = trip(), name = STORES[id].name, all = items(), want = all.filter(i => i.on), cart = saved.prices._cart || {}, day = theDay();
-  const s = data && compare(all, saved.prices, data, day).stores.find(x => x.id === id), of = i => s?.rows.find(r => r.item.id === i.id), ad = i => s?.match.find(m => m.item.id === i.id && !m.iffy);
+  const s = data && compare(all, saved.prices, data, day).stores.find(x => x.id === id), of = i => s?.rows.find(r => r.item.id === i.id), ad = i => s?.matches && s.match.find(m => m.item.id === i.id && !m.iffy);
   if (matching && s) return matchScreen(s);
   preload(s);
   const row = i => {
@@ -146,7 +146,7 @@ function shop() {
     change({ ...Object.fromEntries(got.map(i => [`items/${i.id}/on`, false])), ...Object.fromEntries(Object.keys(cart).map(k => [`prices/_cart/${k}`, null])), 'custom/_trip': null }, false); draw(true);
   };
   return [h('h1', {}, `Shopping at ${name}`), h('p.mute', {}, `${got.length} of ${want.length} in the cart${s ? ` · about ${money(s.total)} in all` : ''}`),
-    s?.matches && s.match.length > 0 && h('button.btn.pm', { onclick: () => { matching = true; draw(true); } }, `Price match: ${s.match.length} ad${s.match.length > 1 ? 's' : ''} to show`),
+    s && h('button.btn.pm', { disabled: !s.match.length, onclick: () => { matching = true; draw(true); } }, s.match.length ? `Price match: ${s.match.length} ad${s.match.length > 1 ? 's' : ''} to show` : 'Price match: no better ads right now'),
     data && !s && h('p.mute', {}, `No ${name} flyer for ${nice(day)}, so there are no prices here.`),
     !want.length && h('p', {}, 'Nothing is ticked. Tick items on the List tab and they’ll show up here.'),
     want.length > 0 && !left.length && h('p', {}, h('b', {}, 'That’s everything.')),
@@ -187,6 +187,7 @@ function matchScreen(s) {
   const good = s.match.filter(m => !m.iffy), ask = s.match.filter(m => m.iffy);
   return [h('button.btn.alt', { onclick: () => { matching = false; draw(true); } }, '‹ Back'), h('h1', { style: 'margin-top:16px' }, `Price match at ${s.name}`),
     h('p.mute', {}, 'Tell the cashier before they start scanning, then show each ad. The brand and size must be the same or comparable, up to 4 of each item. The store has the final say.'),
+    !s.matches && h('div.warn', {}, `Ask first: I haven’t confirmed that ${s.name} price matches.`),
     good.length > 0 && h('p', {}, h('b', {}, `Up to ${money(s.matchGain)} off`)), good.map(card),
     ask.length > 0 && [h('h2', {}, 'Worth asking, may be refused'), h('p.mute', {}, 'These come from a store with the same owner, or the flyer doesn’t give the size or name your exact kind. Not counted in the savings.'), ask.map(card)]];
 }
