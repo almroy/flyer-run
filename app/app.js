@@ -18,7 +18,7 @@ const items = () => [...STAPLES, ...Object.entries(saved.custom).map(([id, name]
 const change = (updates, redraw = true) => { applyAll(saved, updates); save(); live?.push(updates); if (redraw) draw(); };
 const set = (id, v) => change(Object.fromEntries(Object.entries(v).map(([k, x]) => [`items/${id}/${k}`, x])));
 const LIVE = KEY + '-live';
-const live = DB_URL && new LiveList(DB_URL, {
+const live = !DB_URL ? null : new LiveList(DB_URL, {
   get: () => { try { return JSON.parse(localStorage.getItem(LIVE) || '{}'); } catch { return {}; } },
   set: v => { try { localStorage.setItem(LIVE, JSON.stringify(v)); } catch {} },
 }, tree => { const next = clean(tree); if (JSON.stringify(next) !== JSON.stringify(clean(saved))) { saved = next; save(); gentleDraw(); } }, () => tab === 'list' && gentleDraw());
