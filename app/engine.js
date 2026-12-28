@@ -107,7 +107,9 @@ export function compare(items, prices, data, day) {
         .sort((a, b) => !!a.iffy - !!b.iffy || a.cost - b.cost)[0];
       return c ? [{ item: x.item, ...c, gain: round(x.cost - c.cost), sure: x.source === 'sale' || x.source === 'yours' }] : [];
     }).sort((a, b) => !!a.iffy - !!b.iffy || b.gain - a.gain);
-    return { id: s, ...STORES[s], rows: r, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + (m.iffy ? 0 : m.gain), 0)),
+    // Items typed in by hand have no usual price to compare with, so just report the ad.
+    const own = unpriced.filter(i => best[i.id][s]).map(i => ({ item: i, offer: best[i.id][s].offer }));
+    return { id: s, ...STORES[s], rows: r, own, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + (m.iffy ? 0 : m.gain), 0)),
       count: k => r.filter(x => x.source === k).length };
   }).sort((a, b) => a.total - b.total);
   return { stores, unpriced, missing: Object.keys(STORES).filter(s => !ids.includes(s)) };

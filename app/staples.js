@@ -1,7 +1,7 @@
 // Default grocery list. `typical` is a rough PLACEHOLDER price, not a looked-up one:
 // it is the same for every store, so it never affects which store wins.
 // kind/amount describe one unit you buy (ct = count, g, ml).
-// priceFor: what one unit means on the Prices tab, when `unit` doesn't say.
+// priceFor: what one unit means when `unit` doesn't say.
 // check: [what the ad should say, reminder shown when it doesn't].
 // match: flyer names that count. swap: acceptable substitutes, used only when cheaper.
 const s = (id, name, unit, kind, amount, typical, match, x = {}) => ({ id, name, unit, kind, amount, typical, match, qty: 1, ...x });

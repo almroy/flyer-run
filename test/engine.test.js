@@ -141,3 +141,7 @@ test('every store gets ads from all the others, except brands it cannot sell', (
   assert.deepEqual(m('walmart'), ['blackb:sobeys:', 'bleach:zehrs:']); assert.deepEqual(m('sobeys'), ['bleach:zehrs:']);
   assert.deepEqual(m('superstore'), ['blackb:sobeys:', 'bleach:zehrs:same owner', 'butter:nofrills:same owner']); assert.deepEqual(m('zehrs'), ['blackb:sobeys:', 'butter:nofrills:same owner']);
 });
+test('items typed in by hand still show flyer ads, outside the totals', () => {
+  const s = compare([item('butter'), { id: 'c1', name: 'Dill pickles', unit: 'each', qty: 1, typical: 0 }], {}, data([O('walmart', "Bick's dill pickles 1 L", 4)]), D).stores.find(s => s.id === 'walmart');
+  assert.deepEqual(s.own.map(o => [o.item.id, o.offer.price]), [['c1', 4]]); assert.equal(s.total, 6);
+});
