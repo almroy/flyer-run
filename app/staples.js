@@ -42,3 +42,13 @@ export const STAPLES = [
   s('buns', 'Hamburger buns', '8-pack', 'ct', 8, 3.5, 'hamburger buns|\\bbuns 8', { not: 'gluten' }),
   s('gfbuns', 'Hamburger buns, gluten-free', '4-pack', 'ct', 4, 7, 'gluten.?free.*buns|buns.*gluten.?free'),
 ];
+
+// Order of the sections on the List tab.
+export const GROUPS = {
+  Produce: 'redpep cucumber tomato gronion bananas oranges strawb raspb blackb blueb',
+  Meat: 'breast thighs beef lunchables',
+  'Dairy & eggs': 'eggs eggwhite milk protmilk yogurt butter marble strings',
+  Frozen: 'kale avocado hashbrown',
+  Pantry: 'buns gfbuns gfspag gfoats tacoshell tacoseason graham darkchoc',
+  Household: 'tide borax saran foil',
+};

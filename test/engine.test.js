@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { packSize, priceOffer, compare } from '../app/engine.js';
 import { flyerDates } from '../scripts/fetch-flyers.mjs';
-import { STAPLES } from '../app/staples.js';
+import { STAPLES, GROUPS } from '../app/staples.js';
 const item = id => STAPLES.find(s => s.id === id), D = '2026-12-28';
 const O = (store, name, price, x = {}) => ({ store, name, price, from: '2026-12-25', to: '2026-12-30', ...x });
 const data = offers => ({ offers, flyers: ['nofrills', 'walmart', 'superstore'].map(store => ({ store, from: '2026-12-25', to: '2026-12-30' })) });
@@ -38,3 +38,4 @@ test('expired flyers are reported, not used', () => {
   assert.equal(r.missing.length, 3); assert.equal(r.stores[0].saved, 0);
 });
 test('flyer dates cross the new year', () => assert.deepEqual(flyerDates({ name: 'Weekly Flyer - Valid Thursday, December 31 - Wednesday, January 6', valid_from: '2026-12-31T00:00', valid_to: '2027-01-06T00:00' }), { from: '2026-12-31', to: '2027-01-06' }));
+test('every staple is in exactly one section', () => assert.deepEqual(Object.values(GROUPS).join(' ').split(' ').sort(), STAPLES.map(s => s.id).sort()));
