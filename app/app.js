@@ -1,5 +1,7 @@
 import { STAPLES, GROUPS } from './staples.js';
 import { STORES, compare } from './engine.js';
+import { DB_URL } from './config.js';
+import { LiveList, applyAll, flatten } from './sync.js';
 const KEY = 'flyer-run', main = document.getElementById('main'), nav = document.getElementById('nav');
 const money = n => '$' + n.toFixed(2);
 // Everything is written with textContent, so flyer text and shared links can never inject markup.
@@ -8,39 +10,75 @@ const h = (tag, props = {}, ...kids) => {
   for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
   e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
 };
-let saved = { items: {}, custom: [], prices: {} }, data = null, error = '', tab = 'list', pick = null, when = 'today';
-try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+let saved = { items: {}, custom: {}, prices: {} }, data = null, error = '', tab = 'list', pick = null, when = 'today';
+try { saved = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { alert('This phone would not save the change. Turn off Private Browsing and try again.'); } };
-const items = () => [...STAPLES, ...saved.custom].map(i => ({ ...i, on: false, ...saved.items[i.id] }));
-const set = (id, v) => { saved.items[id] = { ...saved.items[id], ...v }; save(); draw(); };
+const items = () => [...STAPLES, ...Object.entries(saved.custom).map(([id, name]) => ({ id, name, unit: 'each', qty: 1, typical: 0 }))].map(i => ({ ...i, on: false, ...saved.items[i.id] }));
+// The one way anything is edited: paths like 'items/eggs/on'. null deletes.
+const change = (updates, redraw = true) => { applyAll(saved, updates); save(); live?.push(updates); if (redraw) draw(); };
+const set = (id, v) => change(Object.fromEntries(Object.entries(v).map(([k, x]) => [`items/${id}/${k}`, x])));
+const LIVE = KEY + '-live';
+const live = DB_URL && new LiveList(DB_URL, {
+  get: () => { try { return JSON.parse(localStorage.getItem(LIVE) || '{}'); } catch { return {}; } },
+  set: v => { try { localStorage.setItem(LIVE, JSON.stringify(v)); } catch {} },
+}, tree => { const next = clean(tree); if (JSON.stringify(next) !== JSON.stringify(clean(saved))) { saved = next; save(); gentleDraw(); } }, () => tab === 'list' && gentleDraw());
+// An update from the other phone must not wipe out what someone is typing here.
+let waiting = false;
+const typing = () => main.contains(document.activeElement) && /^(text|number)$/.test(document.activeElement.type);
+const gentleDraw = () => { if (typing()) waiting = true; else draw(); };
+main.addEventListener('focusout', () => setTimeout(() => { if (waiting && !typing()) draw(); }, 300));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const sunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return d; };
 const nice = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
 
 function encode() { return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(saved)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''); }
 // Keep only the fields we know, with the types we expect.
-export function clean(x) {
-  const num = (v, max) => Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : 0, out = { items: {}, custom: [], prices: {} };
-  for (const c of (x.custom || []).slice(0, 200)) if (/^c\d+$/.test(c.id)) out.custom.push({ id: c.id, name: String(c.name).slice(0, 60), unit: 'each', qty: 1, typical: 0 });
-  const ids = new Set([...STAPLES, ...out.custom].map(i => i.id));
+function clean(x) {
+  const num = (v, max) => Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : 0, out = { items: {}, custom: {}, prices: {} };
+  // Older versions stored extras as an array.
+  const extras = Array.isArray(x.custom) ? x.custom.map(c => [c.id, c.name]) : Object.entries(x.custom || {});
+  for (const [id, name] of extras.slice(0, 200)) if (/^c\d+$/.test(id)) out.custom[id] = String(name).slice(0, 60);
+  const ids = new Set([...STAPLES.map(i => i.id), ...Object.keys(out.custom)].sort());
   for (const [id, v] of Object.entries(x.items || {})) if (ids.has(id)) { out.items[id] = {}; if ('on' in v) out.items[id].on = !!v.on; if ('qty' in v) out.items[id].qty = Math.max(1, Math.round(num(v.qty, 99))); }
   for (const [id, v] of Object.entries(x.prices || {})) if (ids.has(id)) { out.prices[id] = {}; for (const s in STORES) if (num(v[s], 999)) out.prices[id][s] = num(v[s], 999); }
-  return out;
+  const sort = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, v && typeof v === 'object' ? sort(v) : v]));
+  return sort(out);
 }
 function receive() {
-  const m = location.hash.match(/^#s=(.+)/); if (!m) return;
+  const hash = location.hash; if (!/^#[sj]=/.test(hash)) return;
+  if (hash[1] === 'j' && navigator.standalone === false) { alert('If Flyer Run is on your home screen: copy this page’s link, open the app from its icon, and tap Join at the bottom of the List tab.'); }
   history.replaceState(null, '', location.pathname);
-  importCode(m[1]);
+  importCode(hash);
 }
 function importCode(code) {
+  const j = code.match(/#j=([0-9a-f]{32})/); if (j && live) return join(j[1]);
   try {
     const raw = atob(code.replace(/^.*#s=/, '').trim().replace(/-/g, '+').replace(/_/g, '/')), x = clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, c => c.charCodeAt(0)))));
     if (confirm('Replace the list and prices on this phone with the ones you were sent?')) { saved = x; save(); draw(); }
   } catch { alert("That link is incomplete. Ask for it to be sent again."); }
 }
-async function share() {
-  const url = `${location.origin}${location.pathname}#s=${encode()}`;
-  try { if (navigator.share) await navigator.share({ title: 'Our grocery list', url }); else { await navigator.clipboard.writeText(url); alert('Link copied.'); } }
+async function join(code) {
+  if (code === live.code) return alert('This phone is already on that list.');
+  try {
+    if (!await live.peek(code)) return alert('That shared list doesn’t exist. Ask for a new invite.');
+    if (confirm('Join the shared list? It replaces the list and prices on this phone.')) { live.join(code); draw(); }
+  } catch { alert('Couldn’t reach the shared list. Check your connection and try again.'); }
+}
+async function startLive() { try { await live.create(clean(saved)); draw(); invite(); } catch { alert('Couldn’t start sharing. Check your connection and try again.'); } }
+const invite = () => send('Join our grocery list', `${location.origin}${location.pathname}#j=${live.code}`);
+const askLink = () => { const c = prompt('Paste the link you were sent:'); if (c) importCode(c.trim()); };
+const share = () => send('Our grocery list', `${location.origin}${location.pathname}#s=${encode()}`);
+const STATUS = { live: 'Connected. Changes appear on both phones.', offline: 'Offline. Your changes will send when you’re back online.', missing: 'The shared list is gone. Stop sharing and start a new one.', refused: 'The database refused the connection.' };
+function sharing() {
+  if (!live) return [h('h2', {}, 'Send to the other phone'), h('p.mute', {}, 'Sends your ticks and prices as a link. On the other phone, copy the link, open the app and tap Paste link.'),
+    h('div.seg', {}, h('button', { onclick: share }, 'Send link'), h('button', { onclick: askLink }, 'Paste link'))];
+  if (!live.code) return [h('h2', {}, 'Share one live list'), h('p.mute', {}, 'One phone starts and sends the invite. The other copies the link, opens the app and taps Join.'),
+    h('div.seg', {}, h('button', { onclick: startLive }, 'Start sharing'), h('button', { onclick: askLink }, 'Join'))];
+  return [h('h2', {}, 'Shared list'), h('p.mute', { role: 'status' }, STATUS[live.status] || 'Connecting…'),
+    h('div.seg', {}, h('button', { onclick: invite }, 'Send invite'), h('button', { onclick: () => { if (confirm('Stop sharing on this phone? It keeps its own copy.')) { live.leave(); draw(); } } }, 'Stop sharing')), h('p.mute', {}, 'Anyone with the invite link can see and change this list.')];
+}
+async function send(title, url) {
+  try { if (navigator.share) await navigator.share({ title, url }); else { await navigator.clipboard.writeText(url); alert('Link copied.'); } }
   catch (e) { if (e.name !== 'AbortError') prompt('Copy this link:', url); }
 }
 
@@ -78,24 +116,24 @@ function list() {
   const row = i => h(i.on ? 'div.row.on' : 'div.row', {},
     h('label.g.tap', {}, h('input', { type: 'checkbox', checked: i.on, onchange: e => set(i.id, { on: e.target.checked }) }), h('span', {}, h('span.n', {}, i.name), h('span.mute', {}, i.unit))),
     i.on ? h('div.step', {}, h('button', { 'aria-label': `Fewer ${i.name}`, onclick: () => set(i.id, { qty: Math.max(1, i.qty - 1) }) }, '−'), h('span.num', {}, String(i.qty)), h('button', { 'aria-label': `More ${i.name}`, onclick: () => set(i.id, { qty: Math.min(99, i.qty + 1) }) }, '+'))
-      : /^c\d+$/.test(i.id) && h('button.btn.alt', { 'aria-label': `Delete ${i.name}`, onclick: () => { saved.custom = saved.custom.filter(c => c.id !== i.id); delete saved.items[i.id]; delete saved.prices[i.id]; save(); draw(); } }, 'Delete'));
-  const tick = on => { for (const i of all) saved.items[i.id] = { ...saved.items[i.id], on }; save(); draw(); };
+      : /^c\d+$/.test(i.id) && h('button.btn.alt', { 'aria-label': `Delete ${i.name}`, onclick: () => change(Object.fromEntries(Object.keys(flatten({ items: { [i.id]: saved.items[i.id] || {} }, prices: { [i.id]: saved.prices[i.id] || {} }, custom: { [i.id]: '' } })).map(k => [k, null]))) }, 'Delete'));
+  const tick = on => change(Object.fromEntries(all.map(i => [`items/${i.id}/on`, on])));
   const known = new Set(Object.values(GROUPS).join(' ').split(' ')), extra = all.filter(i => !known.has(i.id));
   return [h('h1', {}, 'What do you need?'), h('p.mute', {}, 'Tap what you want this week, then Go.'),
     h('div.seg', {}, h('button', { onclick: () => tick(true) }, 'Tick all'), h('button', { disabled: !n, onclick: () => tick(false) }, 'Clear ticks')),
     Object.entries(GROUPS).map(([g, ids]) => [h('h2', {}, g), ids.split(' ').map(id => row(all.find(i => i.id === id)))]),
     h('h2', {}, 'Your extras'), extra.map(row),
-    h('form.add', { onsubmit: e => { e.preventDefault(); const name = box.value.trim(); if (!name) return; const id = 'c' + Date.now(); saved.custom.push({ id, name, unit: 'each', qty: 1, typical: 0 }); saved.items[id] = { on: true }; save(); draw(); } }, box, h('button.btn', {}, 'Add')),
-    h('h2', {}, 'Send to the other phone'), h('p.mute', {}, 'Sends your ticks and prices as a link. On the other phone, copy the link, open the app and tap Paste link.'),
-    h('div.seg', {}, h('button', { onclick: share }, 'Send link'), h('button', { onclick: () => { const c = prompt('Paste the link you were sent:'); if (c) importCode(c); } }, 'Paste link')),
+    h('form.add', { onsubmit: e => { e.preventDefault(); const name = box.value.trim(); if (!name) return; const id = 'c' + Date.now(); change({ [`custom/${id}`]: name, [`items/${id}/on`]: true }); } }, box, h('button.btn', {}, 'Add')),
+    sharing(),
     h('div.go', {}, h('button.btn', { disabled: !n, onclick: go }, n ? `Go: check flyers for ${n} item${n > 1 ? 's' : ''}` : 'Tick something to start'))];
 }
 async function go() { tab = 'week'; pick = null; data = null; draw(true); await load(); }
 function prices() {
   return [h('h1', {}, 'Regular prices'), h('p.mute', {}, 'Non-sale price for one unit at each store. Blanks are estimated.'),
-    items().map(i => h('div.row', {}, h('div.g', {}, h('div.n', {}, i.name), h('div.mute', {}, i.unit), h('div.three', {}, Object.entries(STORES).map(([s, S]) => h('label', {}, S.name, h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 999, step: '0.01', value: saved.prices[i.id]?.[s], placeholder: i.typical ? `~${i.typical.toFixed(2)}` : '', onchange: e => { const v = +e.target.value; saved.prices[i.id] = { ...saved.prices[i.id] }; if (v > 0 && v <= 999) saved.prices[i.id][s] = v; else { delete saved.prices[i.id][s]; e.target.value = ''; } save(); } })))))))];
+    items().map(i => h('div.row', {}, h('div.g', {}, h('div.n', {}, i.name), h('div.mute', {}, i.unit), h('div.three', {}, Object.entries(STORES).map(([s, S]) => h('label', {}, S.name, h('input', { type: 'number', inputmode: 'decimal', min: 0, max: 999, step: '0.01', value: saved.prices[i.id]?.[s], placeholder: i.typical ? `~${i.typical.toFixed(2)}` : '', onchange: e => { const v = +e.target.value; const ok = v > 0 && v <= 999; if (!ok) e.target.value = ''; change({ [`prices/${i.id}/${s}`]: ok ? v : null }, false); } })))))))];
 }
 function draw(jump) {
+  waiting = false;
   main.replaceChildren(...{ week, list, prices }[tab]().flat(3).filter(Boolean));
   nav.replaceChildren(...[['list', 'List'], ['week', 'Best store'], ['prices', 'Prices']].map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; draw(true); } }, l)));
   if (jump === true) scrollTo(0, 0);
@@ -105,6 +143,6 @@ async function load() {
   try { const r = await fetch('data/flyers.json', { cache: 'no-cache' }); if (!r.ok) throw 0; data = await r.json(); } catch { error = 'Check your connection and try again.'; }
   draw();
 }
-draw(); load(); receive(); addEventListener('hashchange', receive);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'week') load(); });
+draw(); load(); receive(); live?.connect(); setInterval(() => live?.flush(), 15000); addEventListener('online', () => live?.connect()); addEventListener('hashchange', receive);
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; live?.connect(); if (tab === 'week') load(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "lists": {
+      "$id": {
+        ".read": "$id.length === 32",
+        ".write": "$id.length === 32",
+        "items": { "$i": { "on": { ".validate": "newData.isBoolean()" }, "qty": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99" }, "$other": { ".validate": false } } },
+        "custom": { "$i": { ".validate": "newData.isString() && newData.val().length <= 60" } },
+        "prices": { "$i": { "$s": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 999" } } },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
