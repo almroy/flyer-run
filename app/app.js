@@ -157,7 +157,7 @@ function matchScreen(s) {
   return [h('button.btn.alt', { onclick: () => { matching = false; draw(true); } }, '‹ Back'), h('h1', { style: 'margin-top:16px' }, `Price match at ${s.name}`),
     h('p.mute', {}, 'Tell the cashier before they start scanning, then show each ad. The brand and size must be the same or comparable, up to 4 of each item. The store has the final say.'),
     good.length > 0 && h('p', {}, h('b', {}, `Up to ${money(s.matchGain)} off`)), good.map(card),
-    ask.length > 0 && [h('h2', {}, 'Worth asking, may be refused'), h('p.mute', {}, 'These come from a store with the same owner, or the flyer doesn’t give a size. Not counted in the savings.'), ask.map(card)]];
+    ask.length > 0 && [h('h2', {}, 'Worth asking, may be refused'), h('p.mute', {}, 'These come from a store with the same owner, or the flyer doesn’t give the size or name your exact kind. Not counted in the savings.'), ask.map(card)]];
 }
 function list() {
   const all = items(), n = all.filter(i => i.on).length, box = h('input', { type: 'text', placeholder: 'e.g. Pickles', 'aria-label': 'New item name', enterkeyhint: 'done', maxlength: 60 });

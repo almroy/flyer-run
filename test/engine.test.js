@@ -127,3 +127,12 @@ test('superfries: McCain only, with a crinkle cut reminder', () => {
   for (const n of ['Cavendish crinkle cut fries', 'McCain sweet potato fries', "McCAIN DEEP 'N DELICIOUS CAKE"]) assert.equal(p(n), null, n);
   assert.ok(!STAPLES.some(s => s.id === 'yogurt'));
 });
+test('carrots, onions, lettuce, filters, dressing: as the flyers word them', () => {
+  const p = (id, n) => priceOffer(item(id), O('zehrs', n, 1));
+  for (const [id, n] of [['babycarrot', 'FARMER’S MARKET™ MINI CARROTS, 907 G'], ['babycarrot', 'COMPLIMENTS Baby-Cut Carrots, 340 g'], ['babycarrot', 'MINI SEEDLESS CUCUMBERS OR DOLE COLOURFUL COLESLAW OR BABY PEELED CARROTS'], ['haven', 'HAVEN LETTUCES'], ['haven', 'Haven Greens Baby Spring Mix, 113 g'], ['whiteonion', 'WHITE ONIONS, 3 LB BAG'], ['whiteonion', 'White or yellow onions'],
+    ['livelettuce', 'PC® LIVE LETTUCE TRIO'], ['crisponion', 'PRESIDENT’S CHOICE CRISPY ONIONS, 170 G'], ['filters', 'Melitta #4 cone coffee filters, 100 pack'], ['soy', 'KIKKOMAN SOY SAUCE, 591 ML'], ['krafgreek', 'Kraft Cucumber Greek Dressing & Marinade, 355 mL']]) assert.equal(p(id, n)?.check, '', n);
+  for (const [id, n] of [['filters', 'Coffee filters 200s'], ['krafgreek', 'Kraft salad dressing'], ['livelettuce', 'PC® LIVING LETTUCE']]) assert.ok(p(id, n).check, n);
+  for (const [id, n] of [['babycarrot', 'MINI CUCUMBERS, PKG OF 6, CARROTS OR YELLOW ONIONS, 3 LB BAG'], ['whiteonion', 'RED ONIONS'], ['whiteonion', 'White cheddar and onion chips'], ['livelettuce', 'Boston living lettuce'], ['haven', 'GOODLEAF Salad Greens, 113 g'], ['haven', 'Haven Greens Crunch Salad Kit'], ['crisponion', 'French’s crispy fried onions'], ['crisponion', 'PC® CRISPY ONION RINGS'], ['filters', 'HAUZ 5 Cup Coffee Maker, Reusable Filter'], ['soy', 'Kikkoman gluten free soy sauce'], ['krafgreek', 'Renee’s Greek dressing']]) assert.equal(p(id, n), null, n);
+  assert.equal(priceOffer(item('krafgreek'), O('walmart', 'Kraft salad dressing', 3.24, { desc: 'Each. 425 mL.' })), null); // this kind comes in 355 ml
+  const m = compare([item('krafgreek')], {}, data([O('walmart', 'Kraft salad dressing, 355 ml', 3)]), D).stores.find(s => s.id === 'nofrills'); assert.equal(m.match[0].iffy, 'kind not in flyer'); assert.equal(m.matchGain, 0);
+});

@@ -5,6 +5,8 @@
 // check: [what the ad should say, reminder shown when it doesn't].
 // match: flyer names that count. swap: acceptable substitutes, used only when cheaper.
 const s = (id, name, unit, kind, amount, typical, match, x = {}) => ({ id, name, unit, kind, amount, typical, match, qty: 1, ...x });
+// Printed as PC or President's Choice. Not "4 PC" (pieces).
+const PC = '(^|[a-z,] ?)pc\\b|president.{0,2}s choice';
 // Retired ids, never reuse: yogurt
 export const STAPLES = [
   s('eggs', 'Eggs', 'dozen', 'ct', 12, 4.5, '\\beggs\\b', { not: 'chocolate|kinder|nog|cadbury|liquid|roll|devil' }),
@@ -54,17 +56,25 @@ export const STAPLES = [
   s('salami', 'Genoa salami, sliced', '175 g', 'g', 175, 5, 'genoa', { check: ['slice', 'check it’s sliced'] }),
   s('fruitcup', 'Dole Fruit Bowls, Fruit Salad with Extra Cherries', '4-cup pack', 'ml', 428, 4.25, '\\bdole\\b.*(fruit (bowl|cup|salad)|cherr)', { exact: true, check: ['cherr', 'check it includes Extra Cherries'] }),
   s('bleach', 'Bleach', '2.4 L', 'ml', 2400, 5.5, '\\bbleach\\b|\\bjavex\\b', { not: 'with bleach|bleach.?free|non.?chlorine|colou?r.?safe|bathroom|hair|bleach (spray|pen|gel|wipes|foam|cleaner)' }),
+  s('babycarrot', 'Baby (or mini) carrots', '340 g', 'g', 340, 2.5, '\\b(baby|mini)[- ]?(cut |peeled )?carrots?\\b'),
+  s('whiteonion', 'White onion', 'each', 'g', 250, 1, '\\bwhite,?( or)?( \\w+)? onions?\\b', { not: 'cheddar|onion (ring|dip)|chips|pickled|green|bread|pearl|soup' }),
+  s('livelettuce', 'PC Live Lettuce Trio', 'each', 'ct', 1, 4, 'live lettuce|living lettuce|lettuce trio', { exact: true, need: PC, check: ['trio', 'check it’s the Trio'] }),
+  s('haven', 'Haven Greens lettuce', '113 g', 'g', 113, 4, '\\bhavens?\\b.*(green|lettuce|leaf|spring mix)', { not: '\\bkits?\\b' }),
+  s('filters', 'No. 4 Cone Coffee Filters', '100 filters', 'ct', 100, 4.5, '(coffee|cone|paper|no\\.? ?4|# ?4)[^,]{0,15} filters?\\b', { not: 'reusable|coffee ?maker|water|basket|furnace', check: ['cone|(#|no\\.?|number) ?4\\b', 'check they’re No. 4 cone'] }),
+  s('soy', 'Kikkoman Soy Sauce', 'bottle', 'ml', 296, 4.5, 'kikkoman.*soy|soy.*kikkoman', { not: 'gluten.?free soy' }),
+  s('crisponion', 'President’s Choice Crispy Onions', 'pack', 'ct', 1, 3.5, '(crispy|fried) onions?\\b(?! ring)', { exact: true, need: PC, check: ['crispy', 'check it’s Crispy Onions'] }),
+  s('krafgreek', 'Kraft Cucumber Greek Dressing & Marinade', '355 ml', 'ml', 355, 5.99, 'kraft.*(dressing|marinade)', { need: '^(?![^]*425)|355|cucumber.{0,3}greek', check: ['cucumber.{0,3}greek', 'check it includes Cucumber Greek'] }),
   s('buns', 'Hamburger buns', '8-pack', 'ct', 8, 3.5, 'burger[^,]{0,20} buns|\\bbuns 8', { not: 'gluten' }),
   // One exact product on purpose: never add a swap here.
-  s('gfbuns', 'PC Gluten Free Hamburger Buns', '320 g bag of 4', 'ct', 4, 7.25, 'gluten.?free.*buns|buns.*gluten.?free', { exact: true, need: '(^|[a-z,] ?)pc\\b|president.{0,2}s choice', not: '^(?![^]*burger)[^]*(hot dog|cinnamon|hot cross)', check: ['burger', 'check it’s the hamburger buns'] }),
+  s('gfbuns', 'PC Gluten Free Hamburger Buns', '320 g bag of 4', 'ct', 4, 7.25, 'gluten.?free.*buns|buns.*gluten.?free', { exact: true, need: PC, not: '^(?![^]*burger)[^]*(hot dog|cinnamon|hot cross)', check: ['burger', 'check it’s the hamburger buns'] }),
 ];
 
 // Order of the sections on the List tab.
 export const GROUPS = {
-  Produce: 'redpep jalapeno cucumber tomato gronion bananas oranges strawb raspb blackb blueb',
+  Produce: 'livelettuce haven babycarrot whiteonion redpep jalapeno cucumber tomato gronion bananas oranges strawb raspb blackb blueb',
   Meat: 'breast thighs beef salami lunchables',
   'Dairy & eggs': 'eggs eggwhite milk protmilk libert yop15 yop1 butter marble strings',
   Frozen: 'kale avocado hashbrown superfries',
-  Pantry: 'buns gfbuns spag gfspag gfoats tacoshell tacoseason graham darkchoc fruitcup gfsoy ketchup mustard',
+  Pantry: 'buns gfbuns spag gfspag gfoats tacoshell tacoseason graham darkchoc fruitcup gfsoy soy ketchup mustard krafgreek crisponion filters',
   Household: 'tide bleach borax saran foil',
 };

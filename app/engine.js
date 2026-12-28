@@ -103,8 +103,8 @@ export function compare(items, prices, data, day) {
       match = r.flatMap(x => {
         const c = ids.filter(o => o !== s && best[x.item.id][o]).map(o => ({ ...best[x.item.id][o], store: o }))
           .filter(o => !o.swap && !o.offer.member && x.cost - o.cost >= 0.25 && !houseBrand(o))
-          // Same-owner flyers may not count as a competitor, and an unknown size can't be proven identical.
-          .map(o => ({ ...o, iffy: STORES[o.store].loblaw ? 'same owner' : o.sizeUnknown ? 'size not in flyer' : '' }))
+          // Same-owner flyers may not count as a competitor, and an unknown size or variety can't be proven identical.
+          .map(o => ({ ...o, iffy: STORES[o.store].loblaw ? 'same owner' : o.sizeUnknown ? 'size not in flyer' : o.check ? 'kind not in flyer' : '' }))
           .sort((a, b) => !!a.iffy - !!b.iffy || a.cost - b.cost)[0];
         return c ? [{ item: x.item, ...c, gain: round(x.cost - c.cost), sure: x.source === 'sale' || x.source === 'yours' }] : [];
       }).sort((a, b) => !!a.iffy - !!b.iffy || b.gain - a.gain);
