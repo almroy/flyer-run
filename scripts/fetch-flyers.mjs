@@ -3,8 +3,8 @@
 import { writeFile } from 'node:fs/promises';
 import { STAPLES } from '../app/staples.js';
 import { matchType } from '../app/engine.js';
-const POSTAL = process.env.POSTAL_CODE || 'L2M1A1', API = 'https://backflipp.wishabi.com/flipp';
-const MERCHANT = { 'No Frills': 'nofrills', Walmart: 'walmart', 'Real Canadian Superstore': 'superstore', Zehrs: 'zehrs' };
+const POSTAL = process.env.POSTAL_CODE || 'L2T1A1', API = 'https://backflipp.wishabi.com/flipp';
+const MERCHANT = { 'No Frills': 'nofrills', Walmart: 'walmart', 'Real Canadian Superstore': 'superstore', Zehrs: 'zehrs', Sobeys: 'sobeys' };
 const get = async p => {
   for (let t = 0; ; t++) {
     try {
@@ -33,6 +33,13 @@ export function viewOf(i, pages) {
   const [X, Y, w2, h2] = [x, y, w, h].map(Math.round);
   return { x: X, y: Y, w: w2, h: h2, item: [i.left - X, -i.top - Y, iw, ih].map(Math.round) };
 }
+// Sobeys keeps the brand apart from the name ("Butter") and lists sizes and other products only in the description
+// ("Parchment Paper" + "35 ft, Foil Wrap 25 ft"). The other stores print all of it in the name, so build the same thing.
+export function fullName(i, desc = '') {
+  const brand = (i.brand || '').replace(/\s*\|\s*/g, '/'), n = i.name || '';
+  const more = desc.replace(/\s+/g, ' ').replace(/\s*\b(product of|cut by|available)\b.*/i, '').trim().slice(0, 160);
+  return (brand && !n.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${n}` : n) + (more ? `, ${more}` : '');
+}
 async function main() {
   const list = await get('flyers'), all = list.flyers || list;
   const chosen = all.filter(f => MERCHANT[f.merchant] && (/weekly/i.test(f.name) || /^flyer$/i.test(f.name.trim())));
@@ -46,24 +53,28 @@ async function main() {
     if (!Array.isArray(items) || items.length < 20) throw new Error(`${f.merchant} flyer looks empty`);
     const flyer = flyers.push({ store, name: f.name, ...dates, path: f.path, logo: f.merchant_logo || null, width: f.width, height: f.height, zoom: (f.resolutions || []).length - 1 }) - 1;
     for (const i of items) {
-      const key = `${(i.name || '').toLowerCase()}|${i.price}`;
-      if (!i.name || seen.has(key)) continue;
+      const name = i.name && (store === 'sobeys' ? fullName(i) : i.name), key = `${(name || '').toLowerCase()}|${i.price}`;
+      if (!name || seen.has(key)) continue;
       seen.add(key);
-      offers.push({ id: i.id, store, name: i.name, price: Number(i.price) || null, from: dates.from,
+      offers.push({ id: i.id, store, name, price: Number(i.price) || null, from: dates.from,
         to: i.valid_to && i.valid_to < f.valid_to ? day(i.valid_to) : dates.to, img: i.cutout_image_url || null, flyer, view: viewOf(i, d.pages) });
     }
   }
   // Sizes, per-pound pricing and member prices only exist on the detail record. Fetch it for list items only.
+  const detail = async o => { const r = await get(`items/${o.id}`); return r.item || r; }, details = new Map();
+  const vague = offers.filter(o => o.store === 'sobeys' && o.price);
+  for (let k = 0; k < vague.length; k += 5) await Promise.all(vague.slice(k, k + 5).map(async o => { const i = await detail(o); details.set(o, i); o.name = fullName({ name: o.name }, i.description || ''); }));
   const loose = STAPLES.map(({ need, ...s }) => s), want = offers.filter(o => loose.some(s => matchType(s, o)));
   for (const o of want) {
-    const r = await get(`items/${o.id}`), i = r.item || r;
+    const i = details.get(o) || await detail(o);
     o.price = Number(i.current_price) || null;
     o.desc = i.description || ''; o.story = i.sale_story || ''; o.note = i.disclaimer_text || '';
     if (/\blb\b/i.test(i.price_text || '')) o.per = 'lb';
+    if (/\/\s*100\s*g\b/i.test(i.price_text || '')) o.per = '100 g';
     // "2/ $10 or $6.29 EA."
     const multi = (i.pre_price_text || '').match(/^\s*(\d+)\s*(?:\/|for)/i);
     if (multi && +multi[1] > 1) { o.multi = +multi[1]; o.each = +(i.price_text || '').match(/\$?(\d+\.\d\d)\s*ea/i)?.[1] || null; }
-    if (/member price/i.test(`${i.pre_price_text} ${i.sale_story}`)) o.member = true;
+    if (/member pric/i.test(`${i.pre_price_text} ${i.sale_story}`)) o.member = true;
   }
   for (const o of offers) if (!want.includes(o)) delete o.view;
   if (offers.filter(o => o.price).length < 100) throw new Error('Too few prices: the feed may have changed');

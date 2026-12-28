@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { packSize, priceOffer, compare } from '../app/engine.js';
-import { flyerDates, viewOf } from '../scripts/fetch-flyers.mjs';
+import { flyerDates, viewOf, fullName } from '../scripts/fetch-flyers.mjs';
 import { STAPLES, GROUPS } from '../app/staples.js';
 const item = id => STAPLES.find(s => s.id === id), D = '2026-12-28';
 const O = (store, name, price, x = {}) => ({ store, name, price, from: '2026-12-25', to: '2026-12-30', ...x });
-const data = offers => ({ offers, flyers: ['nofrills', 'walmart', 'superstore', 'zehrs'].map(store => ({ store, from: '2026-12-25', to: '2026-12-30' })) });
+const data = offers => ({ offers, flyers: ['nofrills', 'walmart', 'superstore', 'zehrs', 'sobeys'].map(store => ({ store, from: '2026-12-25', to: '2026-12-30' })) });
 test('pack sizes from real flyer names', () => {
   for (const [t, k, v] of [["EGGS, 30's", 'ct', 30], ['EGGS, 12 PACK', 'ct', 12], ['GREEN PEPPERS, PKG OF 4', 'ct', 4], ['BEEF, 2x450 g', 'g', 900], ['BARS, 300/400 G', 'g', 400], ['MILK, 1.89 L', 'ml', 1890], ['ORANGES, 3 LB BAG', 'g', 1360.8], ['BLACKBERRIES', 'g', null], ['MILK 2 L', 'g', null]]) { const g = packSize(t, k); assert.ok(g === v || Math.abs(g - v) < 0.01, `${t}: ${g}`); }
 });
@@ -35,7 +35,7 @@ test('price matching skips Walmart, and house brands', () => {
 });
 test('expired flyers are reported, not used', () => {
   const r = compare([item('butter')], {}, data([O('walmart', 'Butter 454 g', 1)]), '2027-01-03');
-  assert.equal(r.missing.length, 4); assert.equal(r.stores.length, 0);
+  assert.equal(r.missing.length, 5); assert.equal(r.stores.length, 0);
 });
 test('flyer dates cross the new year', () => assert.deepEqual(flyerDates({ name: 'Weekly Flyer - Valid Thursday, December 31 - Wednesday, January 6', valid_from: '2026-12-31T00:00', valid_to: '2027-01-06T00:00' }), { from: '2026-12-31', to: '2027-01-06' }));
 test('every staple is in exactly one section', () => assert.deepEqual(Object.values(GROUPS).join(' ').split(' ').sort(), STAPLES.map(s => s.id).sort()));
@@ -43,7 +43,7 @@ test('a sale row still records that its regular price was a guess', () => { cons
 test('a store without a flyer that day is left out, the rest still compare', () => {
   const d = data([O('walmart', 'Butter 454 g', 4)]); d.flyers = d.flyers.filter(f => f.store !== 'zehrs');
   const r = compare([item('butter')], {}, d, D);
-  assert.deepEqual(r.missing, ['zehrs']); assert.equal(r.stores.length, 3); assert.equal(r.stores[0].id, 'walmart');
+  assert.deepEqual(r.missing, ['zehrs']); assert.equal(r.stores.length, 4); assert.equal(r.stores[0].id, 'walmart');
 });
 test('sister-store and unsized ads are marked doubtful and not counted', () => {
   const r = compare([item('marble'), item('blueb')], {}, data([O('superstore', 'Cracker cheese block 400 g', 3), O('walmart', 'Blueberries', 3)]), D).stores.find(s => s.id === 'nofrills');
@@ -65,9 +65,9 @@ test('protein milk is any brand and any size', () => {
 });
 test('yogurt, thighs and spaghetti: wrong kinds are rejected, silent ads get a reminder', () => {
   const p = (id, name, desc) => priceOffer(item(id), O('zehrs', name, 3, { desc }));
-  assert.equal(p('yogurt', 'Oikos Greek yogurt 2%, 750 g'), null); assert.equal(p('yogurt', 'Greek yogurt 750 g', '10% M.F.'), null);
-  assert.equal(p('yogurt', 'Greek yogurt 0% or 2%, 750 g').check, ''); assert.equal(p('yogurt', 'Fat free Greek yogurt 750 g').check, '');
-  assert.match(p('yogurt', 'LIBERTÉ GREEK YOGURT, 650-750 G').check, /0%/);
+  assert.equal(p('libert', 'Liberté Greek yogurt 2%, 750 g'), null); assert.equal(p('libert', 'Liberté Greek yogurt 750 g', '10% M.F.'), null);
+  assert.equal(p('libert', 'Liberté Greek plain yogurt 0% or 2%, 750 g').check, ''); assert.equal(p('libert', 'Liberté plain fat free Greek yogurt 750 g').check, '');
+  assert.match(p('libert', 'LIBERTÉ GREEK YOGURT, 650-750 G').check, /0%/);
   assert.equal(p('thighs', 'BONELESS SKINLESS CHICKEN BREASTS OR THIGHS').check, ''); assert.match(p('thighs', 'Boneless chicken thighs').check, /skinless/);
   assert.equal(p('thighs', 'Chicken thighs, bone-in'), null); assert.equal(p('thighs', 'Chicken thighs'), null);
   assert.equal(p('spag', 'BARILLA PASTA, 340-410G OR CATELLI PASTA SAUCE, 860ML').cost, 6); assert.equal(p('spag', 'Italpasta spaghetti 900 g').check, '');
@@ -111,4 +111,19 @@ test('snacks, condiments, bleach: right products only', () => {
   for (const [id, n] of ok) { const r = p(id, n); assert.ok(r, n); assert.equal(r.check, '', n); assert.equal(r.cost, 1, n); }
   for (const [id, n] of [['yop1', 'YOP 12 X 200 ML'], ['yop15', 'YOP 12 X 200 ML'], ['gfsoy', 'Kikkoman soy sauce'], ['mustard', 'Heinz ketchup or mustard'], ['salami', 'Mastro Genoa salami'], ['fruitcup', 'Dole fruit bowls'], ['libert', 'Liberté yogurt tubs']].slice(1)) assert.ok(p(id, n).check, n);
   for (const [id, n] of [['yop1', 'YOP 12 X 200 ML'], ['yop15', 'YOP, 200 ML'], ['yop1', "YOPLAIT TUBES YOGURT, 8'S"], ['ketchup', 'Heinz ketchup 1 L'], ['ketchup', "French's mustard or Heinz ketchup"], ['mustard', 'Dijon mustard'], ['libert', 'Liberté Méditerranée yogurt tubs'], ['libert', 'Liberté Greek yogurt 2%'], ['bleach', 'Lysol toilet cleaner with bleach'], ['jalapeno', 'Jalapeño cheddar cheese bread'], ['lunchables', 'Lunchables'], ['salami', 'Salami chubs'], ['fruitcup', 'Dole salad kits']]) assert.equal(p(id, n), null, n);
+});
+test('Sobeys: brand joined to the name, own brand never matched, not a sister store', () => {
+  assert.equal(fullName({ name: 'Butter', brand: 'Lactantia' }, '454 g product of Canada'), 'Lactantia Butter, 454 g'); assert.equal(fullName({ name: 'COMPLIMENTS Salsa', brand: 'Compliments' }), 'COMPLIMENTS Salsa');
+  const f = fullName({ name: 'Parchment Paper', brand: 'COMPLIMENTS' }, '35 ft, Foil Wrap 25 ft or Plastic Wrap 30 m');
+  for (const id of ['foil', 'saran']) assert.equal(priceOffer(item(id), O('sobeys', f, 2)).cost, 2);
+  assert.match(priceOffer(item('marble'), O('sobeys', 'COMPLIMENTS Cheese, 400 g or Shreds 226-320 g selected', 4.77)).check, /marble/); assert.equal(priceOffer(item('libert'), O('sobeys', 'LIBERTÉ/YOPLAIT Méditerranée, 500 mL or Greek Yogurt 2-4 pk', 3.49)), null);
+  assert.equal(priceOffer(item('salami'), O('sobeys', 'Genoa salami', 3, { per: '100 g' })).cost, 5.25);
+  const m = n => compare([item('butter')], {}, data([O('sobeys', n, 3)]), D).stores.find(s => s.id === 'nofrills').match;
+  assert.equal(m('Lactantia Butter 454 g')[0].iffy, ''); assert.equal(m('Compliments Butter 454 g').length, 0);
+});
+test('superfries: McCain only, with a crinkle cut reminder', () => {
+  const p = n => priceOffer(item('superfries'), O('zehrs', n, 3));
+  assert.equal(p('McCain Superfries Crinkle Cut, 650 g').check, ''); assert.match(p('McCAIN SUPERFRIES, 454-800 G').check, /Crinkle/);
+  for (const n of ['Cavendish crinkle cut fries', 'McCain sweet potato fries', "McCAIN DEEP 'N DELICIOUS CAKE"]) assert.equal(p(n), null, n);
+  assert.ok(!STAPLES.some(s => s.id === 'yogurt'));
 });

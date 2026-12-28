@@ -1,8 +1,9 @@
 export const STORES = {
-  nofrills: { name: 'No Frills', matches: true },
+  nofrills: { name: 'No Frills', matches: true, loblaw: true },
   walmart: { name: 'Walmart', matches: false },
-  superstore: { name: 'Superstore', matches: true },
-  zehrs: { name: 'Zehrs', matches: false },
+  superstore: { name: 'Superstore', matches: true, loblaw: true },
+  zehrs: { name: 'Zehrs', matches: false, loblaw: true },
+  sobeys: { name: 'Sobeys', matches: false },
 };
 const SIZE = /(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?(?:\s*[\/-]\s*\d+(?:\.\d+)?)*)\s*(kg|g|ml|l|lb|oz)\b/i;
 const MULT = { kg: 1000, g: 1, l: 1000, ml: 1, lb: 453.6, oz: 28.35 };
@@ -46,17 +47,18 @@ export function priceOffer(item, offer) {
   if (!m) return null;
   const base = { offer, swap: m.swap, check: item.check && !new RegExp(item.check[0], 'i').test(m.all) ? item.check[1] : '' };
   if (offer.price == null) return { ...base, cost: null };
-  if (offer.per === 'lb') {
+  if (offer.per) {
     if (item.kind !== 'g') return null;
-    return { ...base, cost: round(offer.price * item.qty * item.amount / 453.6), packs: null };
+    return { ...base, cost: round(offer.price * item.qty * item.amount / (offer.per === 'lb' ? 453.6 : 100)), packs: null };
   }
   const size = item.kind ? packSize(m.after, item.kind) ?? packSize(m.all, item.kind) : null;
   const packs = size ? Math.max(1, Math.round(item.qty * item.amount / size)) : item.qty;
   return { ...base, cost: round(multiCost(packs, offer)), packs, sizeUnknown: !size && item.amount !== 1,
     least: size ? packSize(m.after, item.kind, Math.min) ?? packSize(m.all, item.kind, Math.min) : null };
 }
-// Another chain's own brand can't be matched. The Loblaw stores (all but Walmart) share theirs.
-const houseBrand = o => o.store === 'walmart' && /great value|your fresh market|equate/i.test(o.offer.name);
+// Another chain's own brand can't be matched. The Loblaw stores share theirs.
+const HOUSE = { walmart: /great value|your fresh market|equate/i, sobeys: /compliments|panache/i };
+const houseBrand = o => !!HOUSE[o.store]?.test(o.offer.name);
 export const round = n => Math.round(n * 100) / 100;
 export const activeOffers = (data, day) => data.offers.filter(o => o.from <= day && day <= o.to);
 export const storesWithFlyer = (data, day) => Object.keys(STORES).filter(s => data.flyers.some(f => f.store === s && f.from <= day && day <= f.to));
@@ -102,7 +104,7 @@ export function compare(items, prices, data, day) {
         const c = ids.filter(o => o !== s && best[x.item.id][o]).map(o => ({ ...best[x.item.id][o], store: o }))
           .filter(o => !o.swap && !o.offer.member && x.cost - o.cost >= 0.25 && !houseBrand(o))
           // Same-owner flyers may not count as a competitor, and an unknown size can't be proven identical.
-          .map(o => ({ ...o, iffy: o.store !== 'walmart' ? 'same owner' : o.sizeUnknown ? 'size not in flyer' : '' }))
+          .map(o => ({ ...o, iffy: STORES[o.store].loblaw ? 'same owner' : o.sizeUnknown ? 'size not in flyer' : '' }))
           .sort((a, b) => !!a.iffy - !!b.iffy || a.cost - b.cost)[0];
         return c ? [{ item: x.item, ...c, gain: round(x.cost - c.cost), sure: x.source === 'sale' || x.source === 'yours' }] : [];
       }).sort((a, b) => !!a.iffy - !!b.iffy || b.gain - a.gain);

@@ -86,7 +86,7 @@ async function send(title, url) {
   catch (e) { if (e.name !== 'AbortError') prompt('Copy this link:', url); }
 }
 
-const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x.deal.swap && 'substitute', x.deal.check, x.deal.sizeUnknown && 'size not in flyer', x.deal.offer.per && 'priced per lb', x.deal.packs > 1 && `${x.deal.packs} packs`, x.deal.offer.multi && `${x.deal.offer.multi} for ${money(x.deal.offer.price)}`, x.deal.offer.note].filter(Boolean).join(' · ')
+const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x.deal.swap && 'substitute', x.deal.check, x.deal.sizeUnknown && 'size not in flyer', x.deal.offer.per && `priced per ${x.deal.offer.per}`, x.deal.packs > 1 && `${x.deal.packs} packs`, x.deal.offer.multi && `${x.deal.offer.multi} for ${money(x.deal.offer.price)}`, x.deal.offer.note].filter(Boolean).join(' · ')
   : { yours: 'your regular price', estimate: 'estimated from your other stores', placeholder: 'rough guess' }[x.source];
 const pic = o => o.img && /^https?:\/\//.test(o.img) && h('img', { src: o.img.replace(/^http:/, 'https:'), alt: '', loading: 'lazy', onerror: e => e.target.remove() });
 
@@ -119,7 +119,7 @@ function week() {
     big.length > 0 && [h('h2', {}, 'Bigger packs, better value'), h('p.mute', {}, 'You pay more today but less for the amount you get. Not counted in the totals.'),
       big.map(({ item, base, bulk: b }) => h('div.row', {}, pic(b.offer), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, b.offer.name),
         h('div.mute', {}, [`Works out to ${money(b.each)} ${per(item)}, instead of ${base === 'yours' ? '' : 'about '}${money(b.usual)}`, b.offer.member && 'members only', b.check].filter(Boolean).join(' · '))), h('div.num', { style: 'text-align:right' }, money(b.cost))))],
-    pts.length > 0 && [h('h2', {}, 'PC Optimum offers'), pts.map(x => h('div.row', {}, h('div.g', {}, h('div.n', {}, x.item.name), h('div.mute', {}, x.points.offer.name)), h('div', {}, x.points.offer.story)))],
+    pts.length > 0 && [h('h2', {}, s.loblaw ? 'PC Optimum offers' : 'Other offers'), pts.map(x => h('div.row', {}, h('div.g', {}, h('div.n', {}, x.item.name), h('div.mute', {}, x.points.offer.name)), h('div', {}, x.points.offer.story)))],
     h('h2', {}, 'Everything else'), rest.map(line),
     h('p.mute', {}, `Flyers checked ${new Date(data.updated).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}`)];
 }
@@ -151,7 +151,7 @@ function clip(m) {
 }
 function matchScreen(s) {
   const card = m => h('section.ad', {},
-    h('div.adhead', {}, h('b', {}, m.item.name), h('div.adprice.num', {}, (m.offer.multi ? `${m.offer.multi}/` : '') + money(m.offer.price) + (m.offer.per ? '/lb' : ''))),
+    h('div.adhead', {}, h('b', {}, m.item.name), h('div.adprice.num', {}, (m.offer.multi ? `${m.offer.multi}/` : '') + money(m.offer.price) + (m.offer.per ? `/${m.offer.per}` : ''))),
     clip(m), h('p.n', {}, m.offer.name), h('p.mute', {}, `${m.item.qty > 1 ? `For ${m.item.qty}. ` : ''}Saves ${m.sure ? '' : 'about '}${money(m.gain)}.${!m.offer.multi && m.packs > 1 ? ` Price is for one.` : ''}${m.check ? ` Before you ask, ${m.check}.` : ''}`));
   const good = s.match.filter(m => !m.iffy), ask = s.match.filter(m => m.iffy);
   return [h('button.btn.alt', { onclick: () => { matching = false; draw(true); } }, '‹ Back'), h('h1', { style: 'margin-top:16px' }, `Price match at ${s.name}`),
