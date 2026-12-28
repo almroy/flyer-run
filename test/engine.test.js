@@ -75,3 +75,8 @@ test('yogurt, thighs and spaghetti: wrong kinds are rejected, silent ads get a r
   assert.ok(p('gfspag', 'Gluten free spaghetti 340 g')); assert.equal(p('gfspag', 'Spaghetti 900 g'), null);
   assert.equal(p('buns', 'Gluten free hamburger buns'), null); assert.ok(p('gfbuns', 'Gluten free hamburger buns')); assert.ok(p('buns', "Hamburger or hot dog buns 8's"));
 });
+test('protein milk brands under the names they are sold by', () => {
+  const p = name => priceOffer(item('protmilk'), O('walmart', name, 6));
+  for (const n of ['Lactantia UltraPūr 2%, 1.5 L', 'LACTANTIA ULTRAPUR MILK, 1.5 L', 'Lactantia Ultra Pur', 'Natrel Plus 2% 2 L', 'NATREL 2% PLUS PROTEIN, 2 L', 'Neilson 2% ultrafiltered partly skimmed milk, 1 L', 'Neilson protein milk', 'Dairyland ultra-filtered skim milk', 'JOYYA', 'fairlife® milk, 1.5 L', 'PC® high protein milk']) assert.ok(p(n), n);
+  for (const n of ['Lactantia PūrFiltre milk, 2 L', 'Lactantia butter 454 g', 'Neilson TruTaste milk, 4 L', 'Natrel lactose free', 'fairlife Core Power shake', 'Tide Ultra pure clean']) assert.equal(p(n), null, n);
+});

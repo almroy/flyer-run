@@ -20,7 +20,7 @@ export const STAPLES = [
   s('blueb', 'Blueberries', 'pint', 'g', 170, 4.5, '\\bblueberries\\b', { not: 'frozen|jam|yog' }),
   s('kale', 'Frozen kale', '500 g', 'g', 500, 4, 'frozen.*kale|kale.*frozen'),
   s('avocado', 'Frozen avocado', '500 g', 'g', 500, 6, 'frozen.*avocado|avocado.*(chunks|frozen)'),
-  s('protmilk', 'Protein milk', 'any brand or size', 'ml', 1890, 6.5, 'protein[^,]{0,20} milk|\\bmilk[^,]{0,20}protein|fairlife|joyya|natrel plus|ultra.?filtered[^,]{0,15} milk', { priceFor: 'carton, about 1.9 L', not: 'shake|\\bbars?\\b|powder|formula|muffin|pancake|cereal|yog|core power' }),
+  s('protmilk', 'Protein milk', 'any brand or size', 'ml', 1890, 6.5, 'protein[^,]{0,20} milk|\\bmilk[^,]{0,20}protein|fairlife|joyya|natrel[^,]{0,15} plus|ultra.?p[uūü]r\\b|ultra.?filtered[^,]{0,30} milk|\\bmilk[^,]{0,20}ultra.?filtered', { priceFor: 'carton, about 1.9 L', not: 'shake|\\bbars?\\b|powder|formula|muffin|pancake|cereal|yog|core power' }),
   s('thighs', 'Chicken thighs, boneless skinless', '1 kg', 'g', 1000, 16, '\\bthighs?\\b', { need: 'boneless', not: 'bone.in|skin.on|turkey|breaded|strips|nugget', check: ['skinless', 'check it’s skinless'] }),
   s('lunchables', 'Lunchables', 'each', 'ct', 1, 5, 'lunchables|lunch mate', { not: 'ham slices' }),
   s('hashbrown', 'McCain hash brown patties', 'bag', 'g', 1200, 6, 'mccain.*hash ?brown', { swap: 'hash ?brown' }),
