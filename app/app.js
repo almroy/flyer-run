@@ -97,7 +97,7 @@ function week() {
   }
   if (!a.rows.length) return [h('h1', {}, 'Nothing to compare yet'), ...top, h('p', {}, r.unpriced.length ? `No price yet for ${r.unpriced.map(i => i.name).join(', ')}. Add one on the Prices tab.` : 'Tick what you need on the List tab, then tap Go.')];
   if (matching && pick) return matchScreen(r.stores.find(x => x.id === pick) || a);
-  r.stores.find(x => x.id === (pick || a.id))?.match.forEach(m => tiles(m.offer).forEach(t => loadTile(t.url))); // ready before you lose signal
+  r.stores.find(x => x.id === (pick || a.id))?.match.forEach(m => [logoUrl(data.flyers[m.offer.flyer]), ...tiles(m.offer).map(t => t.url)].forEach(u => u && loadTile(u))); // ready before you lose signal
   const gap = b.total - a.total, close = gap < 5, s = r.stores.find(x => x.id === pick) || a;
   const guess = a.rows.filter(x => x.base === 'placeholder').length, sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points);
   const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`)));
@@ -128,17 +128,23 @@ const loadTile = url => {
   if (!loaded.has(url)) loaded.set(url, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { loaded.delete(url); no(); }; i.src = url; }));
   loaded.get(url).catch(() => {}); return loaded.get(url);
 };
+const logoUrl = f => /^https?:\/\/images\.wishabi\.net\//.test(f?.logo || '') && f.logo.replace(/^http:/, 'https:');
+// Store logo and flyer dates, above the picture and kept separate from it: the flyer itself is never altered.
+function strip(m) {
+  const f = data.flyers[m.offer.flyer], src = logoUrl(f), name = STORES[m.store].name;
+  return h('div.strip', {}, src ? h('img', { src, alt: name, onerror: e => e.target.replaceWith(h('b', {}, name)) }) : h('b', {}, name), h('div', {}, `${name} flyer`, h('br'), `${nice((f || m.offer).from)} to ${nice(m.offer.to)}`));
+}
 function clip(m) {
   const v = m.offer.view, list = tiles(m.offer), back = () => pic(m.offer) || h('p.mute', {}, 'No picture for this one.');
-  if (!list.length) return h('div.clip', {}, back());
-  const c = h('canvas', { width: v.w, height: v.h, role: 'img', 'aria-label': `${STORES[m.store].name} flyer: ${m.offer.name}, ${money(m.offer.price)}` }), box = h('div.clip', {}, c), g = c.getContext('2d');
-  Promise.all(list.map(t => loadTile(t.url).then(i => g.drawImage(i, t.x, t.bottom - i.height)))).then(() => { g.strokeStyle = '#d3222a'; g.lineWidth = 6; g.strokeRect(...v.item); }, () => box.replaceChildren(back()));
+  if (!list.length) return h('div.clip', {}, strip(m), back());
+  const c = h('canvas', { width: v.w, height: v.h, role: 'img', 'aria-label': `${STORES[m.store].name} flyer: ${m.offer.name}, ${money(m.offer.price)}` }), box = h('div.clip', {}, strip(m), c), g = c.getContext('2d');
+  Promise.all(list.map(t => loadTile(t.url).then(i => g.drawImage(i, t.x, t.bottom - i.height)))).then(() => { g.strokeStyle = '#d3222a'; g.lineWidth = 6; g.strokeRect(...v.item); }, () => c.replaceWith(back()));
   return box;
 }
 function matchScreen(s) {
-  const card = m => { const f = data.flyers[m.offer.flyer] || m.offer; return h('section.ad', {},
-    h('div.adhead', {}, h('div', {}, h('b', {}, `${STORES[m.store].name} flyer`), h('div', {}, `${nice(f.from)} to ${nice(m.offer.to)}`)), h('div.adprice.num', {}, (m.offer.multi ? `${m.offer.multi}/` : '') + money(m.offer.price) + (m.offer.per ? '/lb' : ''))),
-    clip(m), h('p.n', {}, m.offer.name), h('p.mute', {}, `For your ${m.item.name.toLowerCase()}${m.item.qty > 1 ? ` × ${m.item.qty}` : ''}. Saves ${m.sure ? '' : 'about '}${money(m.gain)}.${!m.offer.multi && m.packs > 1 ? ` Price is for one.` : ''}`)); };
+  const card = m => h('section.ad', {},
+    h('div.adhead', {}, h('b', {}, m.item.name), h('div.adprice.num', {}, (m.offer.multi ? `${m.offer.multi}/` : '') + money(m.offer.price) + (m.offer.per ? '/lb' : ''))),
+    clip(m), h('p.n', {}, m.offer.name), h('p.mute', {}, `${m.item.qty > 1 ? `For ${m.item.qty}. ` : ''}Saves ${m.sure ? '' : 'about '}${money(m.gain)}.${!m.offer.multi && m.packs > 1 ? ` Price is for one.` : ''}`));
   const good = s.match.filter(m => !m.iffy), ask = s.match.filter(m => m.iffy);
   return [h('button.btn.alt', { onclick: () => { matching = false; draw(true); } }, '‹ Back'), h('h1', { style: 'margin-top:16px' }, `Price match at ${s.name}`),
     h('p.mute', {}, 'Tell the cashier before they start scanning, then show each ad. The brand and size must be the same or comparable, up to 4 of each item. The store has the final say.'),

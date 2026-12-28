@@ -44,7 +44,7 @@ async function main() {
   for (const f of chosen) {
     const d = await get(`flyers/${f.id}`), items = d.items || d, store = MERCHANT[f.merchant], dates = flyerDates(f), seen = new Set();
     if (!Array.isArray(items) || items.length < 20) throw new Error(`${f.merchant} flyer looks empty`);
-    const flyer = flyers.push({ store, name: f.name, ...dates, path: f.path, width: f.width, height: f.height, zoom: (f.resolutions || []).length - 1 }) - 1;
+    const flyer = flyers.push({ store, name: f.name, ...dates, path: f.path, logo: f.merchant_logo || null, width: f.width, height: f.height, zoom: (f.resolutions || []).length - 1 }) - 1;
     for (const i of items) {
       const key = `${(i.name || '').toLowerCase()}|${i.price}`;
       if (!i.name || seen.has(key)) continue;
