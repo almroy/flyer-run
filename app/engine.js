@@ -44,7 +44,7 @@ const multiCost = (n, { price, multi: m, each }) => m ? Math.floor(n / m) * pric
 export function priceOffer(item, offer) {
   const m = matchType(item, offer);
   if (!m) return null;
-  const base = { offer, swap: m.swap };
+  const base = { offer, swap: m.swap, check: item.check && !new RegExp(item.check[0], 'i').test(m.all) ? item.check[1] : '' };
   if (offer.price == null) return { ...base, cost: null };
   if (offer.per === 'lb') {
     if (item.kind !== 'g') return null;

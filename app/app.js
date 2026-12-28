@@ -84,7 +84,7 @@ async function send(title, url) {
   catch (e) { if (e.name !== 'AbortError') prompt('Copy this link:', url); }
 }
 
-const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x.deal.swap && 'substitute', x.deal.sizeUnknown && 'size not in flyer', x.deal.offer.per && 'priced per lb', x.deal.packs > 1 && `${x.deal.packs} packs`, x.deal.offer.multi && `${x.deal.offer.multi} for ${money(x.deal.offer.price)}`, x.deal.offer.note].filter(Boolean).join(' · ')
+const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x.deal.swap && 'substitute', x.deal.check, x.deal.sizeUnknown && 'size not in flyer', x.deal.offer.per && 'priced per lb', x.deal.packs > 1 && `${x.deal.packs} packs`, x.deal.offer.multi && `${x.deal.offer.multi} for ${money(x.deal.offer.price)}`, x.deal.offer.note].filter(Boolean).join(' · ')
   : { yours: 'your regular price', estimate: 'estimated from your other stores', placeholder: 'rough guess' }[x.source];
 const pic = o => o.img && /^https?:\/\//.test(o.img) && h('img', { src: o.img.replace(/^http:/, 'https:'), alt: '', loading: 'lazy', onerror: e => e.target.remove() });
 
@@ -146,7 +146,7 @@ function clip(m) {
 function matchScreen(s) {
   const card = m => h('section.ad', {},
     h('div.adhead', {}, h('b', {}, m.item.name), h('div.adprice.num', {}, (m.offer.multi ? `${m.offer.multi}/` : '') + money(m.offer.price) + (m.offer.per ? '/lb' : ''))),
-    clip(m), h('p.n', {}, m.offer.name), h('p.mute', {}, `${m.item.qty > 1 ? `For ${m.item.qty}. ` : ''}Saves ${m.sure ? '' : 'about '}${money(m.gain)}.${!m.offer.multi && m.packs > 1 ? ` Price is for one.` : ''}`));
+    clip(m), h('p.n', {}, m.offer.name), h('p.mute', {}, `${m.item.qty > 1 ? `For ${m.item.qty}. ` : ''}Saves ${m.sure ? '' : 'about '}${money(m.gain)}.${!m.offer.multi && m.packs > 1 ? ` Price is for one.` : ''}${m.check ? ` Before you ask, ${m.check}.` : ''}`));
   const good = s.match.filter(m => !m.iffy), ask = s.match.filter(m => m.iffy);
   return [h('button.btn.alt', { onclick: () => { matching = false; draw(true); } }, '‹ Back'), h('h1', { style: 'margin-top:16px' }, `Price match at ${s.name}`),
     h('p.mute', {}, 'Tell the cashier before they start scanning, then show each ad. The brand and size must be the same or comparable, up to 4 of each item. The store has the final say.'),

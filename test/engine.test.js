@@ -63,3 +63,15 @@ test('protein milk is any brand and any size', () => {
   assert.equal(c('Protein milk, 1 L', 3.5), 7); // two small cartons, so it can't look cheaper than it is
   for (const n of ['Premier Protein Shakes', 'Protein bars milk chocolate', 'Whole milk 4 L', 'NATREL Fine-filtered milk', 'Milk protein powder']) assert.equal(c(n), undefined, n);
 });
+test('yogurt, thighs and spaghetti: wrong kinds are rejected, silent ads get a reminder', () => {
+  const p = (id, name, desc) => priceOffer(item(id), O('zehrs', name, 3, { desc }));
+  assert.equal(p('yogurt', 'Oikos Greek yogurt 2%, 750 g'), null); assert.equal(p('yogurt', 'Greek yogurt 750 g', '10% M.F.'), null);
+  assert.equal(p('yogurt', 'Greek yogurt 0% or 2%, 750 g').check, ''); assert.equal(p('yogurt', 'Fat free Greek yogurt 750 g').check, '');
+  assert.match(p('yogurt', 'LIBERTÉ GREEK YOGURT, 650-750 G').check, /0%/);
+  assert.equal(p('thighs', 'BONELESS SKINLESS CHICKEN BREASTS OR THIGHS').check, ''); assert.match(p('thighs', 'Boneless chicken thighs').check, /skinless/);
+  assert.equal(p('thighs', 'Chicken thighs, bone-in'), null); assert.equal(p('thighs', 'Chicken thighs'), null);
+  assert.equal(p('spag', 'BARILLA PASTA, 340-410G OR CATELLI PASTA SAUCE, 860ML').cost, 6); assert.equal(p('spag', 'Italpasta spaghetti 900 g').check, '');
+  for (const n of ['Catelli pasta sauce', 'Spaghetti squash', 'Gluten free spaghetti 340 g']) assert.equal(p('spag', n), null, n);
+  assert.ok(p('gfspag', 'Gluten free spaghetti 340 g')); assert.equal(p('gfspag', 'Spaghetti 900 g'), null);
+  assert.equal(p('buns', 'Gluten free hamburger buns'), null); assert.ok(p('gfbuns', 'Gluten free hamburger buns')); assert.ok(p('buns', "Hamburger or hot dog buns 8's"));
+});
