@@ -112,18 +112,24 @@ function week() {
     h('p.mute', {}, `Flyers checked ${new Date(data.updated).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}`)];
 }
 function list() {
-  const all = items(), n = all.filter(i => i.on).length, box = h('input', { type: 'text', placeholder: 'Add something else', 'aria-label': 'Add something else', maxlength: 60 });
+  const all = items(), n = all.filter(i => i.on).length, box = h('input', { type: 'text', placeholder: 'e.g. Pickles', 'aria-label': 'New item name', enterkeyhint: 'done', maxlength: 60 });
   const row = i => h(i.on ? 'div.row.on' : 'div.row', {},
     h('label.g.tap', {}, h('input', { type: 'checkbox', checked: i.on, onchange: e => set(i.id, { on: e.target.checked }) }), h('span', {}, h('span.n', {}, i.name), h('span.mute', {}, i.unit))),
     i.on ? h('div.step', {}, h('button', { 'aria-label': `Fewer ${i.name}`, onclick: () => set(i.id, { qty: Math.max(1, i.qty - 1) }) }, '−'), h('span.num', {}, String(i.qty)), h('button', { 'aria-label': `More ${i.name}`, onclick: () => set(i.id, { qty: Math.min(99, i.qty + 1) }) }, '+'))
       : /^c\d+$/.test(i.id) && h('button.btn.alt', { 'aria-label': `Delete ${i.name}`, onclick: () => change(Object.fromEntries(Object.keys(flatten({ items: { [i.id]: saved.items[i.id] || {} }, prices: { [i.id]: saved.prices[i.id] || {} }, custom: { [i.id]: '' } })).map(k => [k, null]))) }, 'Delete'));
   const tick = on => change(Object.fromEntries(all.map(i => [`items/${i.id}/on`, on])));
+  const add = name => {
+    if (!name) return;
+    const have = all.find(i => i.name.toLowerCase() === name.toLowerCase()), id = have ? have.id : 'c' + Date.now();
+    change({ ...(!have && { [`custom/${id}`]: name }), [`items/${id}/on`]: true });
+    main.querySelector('.add input').focus(); // ready for the next one
+  };
   const known = new Set(Object.values(GROUPS).join(' ').split(' ')), extra = all.filter(i => !known.has(i.id));
-  return [h('h1', {}, 'What do you need?'), h('p.mute', {}, 'Tap what you want this week, then Go.'),
+  return [h('h1', {}, 'Grocery App'), h('p.mute', {}, 'Tap what you want this week, then Go.'),
+    h('h2', {}, 'New Items to Add'), h('p.mute', {}, 'Anything you add stays on your list for next time.'),
+    h('form.add', { onsubmit: e => { e.preventDefault(); add(box.value.trim()); } }, box, h('button.btn', {}, 'Add')), extra.map(row),
     h('div.seg', {}, h('button', { onclick: () => tick(true) }, 'Tick all'), h('button', { disabled: !n, onclick: () => tick(false) }, 'Clear ticks')),
     Object.entries(GROUPS).map(([g, ids]) => [h('h2', {}, g), ids.split(' ').map(id => row(all.find(i => i.id === id)))]),
-    h('h2', {}, 'Your extras'), extra.map(row),
-    h('form.add', { onsubmit: e => { e.preventDefault(); const name = box.value.trim(); if (!name) return; const id = 'c' + Date.now(); change({ [`custom/${id}`]: name, [`items/${id}/on`]: true }); } }, box, h('button.btn', {}, 'Add')),
     sharing(),
     h('div.go', {}, h('button.btn', { disabled: !n, onclick: go }, n ? `Go: check flyers for ${n} item${n > 1 ? 's' : ''}` : 'Tick something to start'))];
 }
