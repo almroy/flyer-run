@@ -90,3 +90,11 @@ test('bigger packs with a better unit price are a tip, not part of the total', (
   assert.equal(row('kale', 'Frozen kale 500 g - 2 kg', 6).bulk, undefined); // may be the small one
   assert.equal(row('butter', 'Butter, 454 g', 4).bulk, undefined); // already a normal sale
 });
+test('potato patties: only the exact McCain product, never a substitute', () => {
+  const p = (name, desc) => priceOffer(item('hashbrown'), O('walmart', name, 4, { desc }));
+  assert.equal(p('McCain Breakfast Savoury Herb Potato Patties, 600 g').check, ''); assert.equal(p('McCAIN BREAKFAST POTATOES', 'Savoury Herb or hash browns').check, '');
+  assert.match(p('McCAIN BREAKFAST POTATOES, 600 G').check, /Savoury Herb/);
+  for (const n of ['Cavendish Farms hash brown patties or onion rings', 'McCain Superfries, 650 g', 'McCain hash brown patties 1.2 kg', 'Savoury herb potato patties', 'CAVENDISH FRIES, WEDGES, HASHBROWNS']) assert.equal(p(n), null, n);
+  assert.match(p('McCain 9 Minute No Flip Potato Patties, 600 g').check, /Savoury Herb/); // the plain kind
+  assert.equal(item('hashbrown').swap, undefined);
+});

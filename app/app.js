@@ -30,7 +30,7 @@ const typing = () => main.contains(document.activeElement) && /^(text|number)$/.
 const gentleDraw = () => { if (typing()) waiting = true; else draw(); };
 main.addEventListener('focusout', () => setTimeout(() => { if (waiting && !typing()) draw(); }, 300));
 // Sizes never filter the flyers. They only make a small pack and a big one comparable.
-const sizeText = i => /^\d/.test(i.unit) ? `any size, compared per ${i.unit}` : i.unit;
+const sizeText = i => /^\d/.test(i.unit) && !i.exact ? `any size, compared per ${i.unit}` : i.unit;
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const sunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return d; };
 const nice = d => new Date(d + 'T12:00').toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });

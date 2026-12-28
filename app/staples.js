@@ -23,7 +23,8 @@ export const STAPLES = [
   s('protmilk', 'Protein milk', 'any brand or size', 'ml', 1890, 6.5, 'protein[^,]{0,20} milk|\\bmilk[^,]{0,20}protein|fairlife|joyya|natrel[^,]{0,15} plus|ultra.?p[uūü]r\\b|ultra.?filtered[^,]{0,30} milk|\\bmilk[^,]{0,20}ultra.?filtered', { priceFor: 'carton, about 1.9 L', not: 'shake|\\bbars?\\b|powder|formula|muffin|pancake|cereal|yog|core power' }),
   s('thighs', 'Chicken thighs, boneless skinless', '1 kg', 'g', 1000, 16, '\\bthighs?\\b', { need: 'boneless', not: 'bone.in|skin.on|turkey|breaded|strips|nugget', check: ['skinless', 'check it’s skinless'] }),
   s('lunchables', 'Lunchables', 'each', 'ct', 1, 5, 'lunchables|lunch mate', { not: 'ham slices' }),
-  s('hashbrown', 'McCain hash brown patties', 'bag', 'g', 1200, 6, 'mccain.*hash ?brown', { swap: 'hash ?brown' }),
+  // One exact product on purpose: never add a swap here.
+  s('hashbrown', 'McCain Savoury Herb Potato Patties', '600 g bag', 'g', 600, 4.5, 'mccain', { exact: true, need: 'savou?ry herb|breakfast|d[ée]jeuner|potato patt|9.minute|no.flip', check: ['savou?ry herb', 'check it includes Savoury Herb'] }),
   s('breast', 'Chicken breast', '1 kg', 'g', 1000, 17, 'chicken breasts?\\b', { not: 'strips|breaded|stuffed|deli|nugget' }),
   s('beef', 'Ground beef, grass-fed', '900 g', 'g', 900, 16, 'ground beef', { need: 'grass' }),
   s('gronion', 'Green onions', 'bunch', 'ct', 1, 1.5, 'green onions'),
