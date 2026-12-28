@@ -13,7 +13,9 @@ const h = (tag, props = {}, ...kids) => {
 };
 let saved = { items: {}, custom: {}, prices: {} }, data = null, error = '', tab = 'list', pick = null, matching = false, editing = false, when = 'today';
 try { saved = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+if (trip()) tab = 'shop'; // reopening the app in the store goes straight back to the trip
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { alert('This phone would not save the change. Turn off Private Browsing and try again.'); } };
+function trip() { return saved.custom._trip; }
 // `custom` holds your own items (c123: name) and new names for built-in ones (eggs: name).
 const items = () => [...STAPLES.map(i => ({ ...i, name: saved.custom[i.id] || i.name })), ...Object.entries(saved.custom).filter(([id]) => OWN.test(id)).map(([id, name]) => ({ id, name, unit: 'each', qty: 1, typical: 0 }))].map(i => ({ ...i, on: false, ...saved.items[i.id] }));
 // The one way anything is edited: paths like 'items/eggs/on'. null deletes.
@@ -45,6 +47,9 @@ function clean(x) {
   const ids = new Set([...STAPLES.map(i => i.id), ...Object.keys(out.custom)].sort());
   for (const [id, v] of Object.entries(x.items || {})) if (ids.has(id)) { out.items[id] = {}; if ('on' in v) out.items[id].on = !!v.on; if ('qty' in v) out.items[id].qty = Math.max(1, Math.round(num(v.qty, 99))); }
   for (const [id, v] of Object.entries(x.prices || {})) if (ids.has(id)) { out.prices[id] = {}; for (const s in STORES) if (num(v[s], 999)) out.prices[id][s] = num(v[s], 999); }
+  // The shopping trip: which store, and what's in the cart. Kept under `custom` and `prices` because the database rules refuse new top-level names.
+  if (STORES[x.custom?._trip]) out.custom._trip = x.custom._trip;
+  for (const id of Object.keys(x.prices?._cart || {})) if (ids.has(id)) (out.prices._cart ||= {})[id] = 1;
   const sort = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, v && typeof v === 'object' ? sort(v) : v]));
   return sort(out);
 }
@@ -90,30 +95,25 @@ const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x
   : { yours: 'your regular price', estimate: 'estimated from your other stores', placeholder: 'rough guess' }[x.source];
 const pic = o => o.img && /^https?:\/\//.test(o.img) && h('img', { src: o.img.replace(/^http:/, 'https:'), alt: '', loading: 'lazy', onerror: e => e.target.remove() });
 
+const theDay = () => when === 'today' ? iso(new Date()) : iso(sunday());
+const preload = s => s?.match.forEach(m => [logoUrl(data.flyers[m.offer.flyer]), ...tiles(m.offer).map(t => t.url)].forEach(u => u && loadTile(u))); // ready before you lose signal
 function week() {
   if (error) return [h('h1', {}, 'Flyers didn’t load'), h('p', {}, error), h('button.btn', { onclick: load }, 'Try again')];
   if (!data) return [h('p.mute', {}, 'Checking the flyers…')];
-  const day = when === 'today' ? iso(new Date()) : iso(sunday()), r = compare(items(), saved.prices, data, day), [a, b] = r.stores;
+  const day = theDay(), r = compare(items(), saved.prices, data, day), [a, b] = r.stores;
   const top = [h('div.seg', { role: 'group', 'aria-label': 'Shopping day' }, [['today', 'Today'], ['sunday', `Sunday, ${sunday().toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`]].map(([k, l]) => h('button', { 'aria-pressed': String(when === k), onclick: () => { when = k; pick = null; draw(); } }, l)))];
   if (r.missing.length) top.push(h('div.warn', {}, `Left out, no flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}. New flyers usually appear Thursday or Friday.`));
   if (r.stores.length < 2) {
     return [h('h1', {}, 'Waiting on flyers'), ...top, h('p.mute', {}, 'I won’t pick a store until at least two have flyers to compare.')];
   }
   if (!a.rows.length) return [h('h1', {}, 'Nothing to compare yet'), ...top, h('p', {}, r.unpriced.length ? `No price yet for ${r.unpriced.map(i => i.name).join(', ')}. Add one on the Prices tab.` : 'Tick what you need on the List tab, then tap Go.')];
-  if (matching && pick) return matchScreen(r.stores.find(x => x.id === pick) || a);
-  r.stores.find(x => x.id === (pick || a.id))?.match.forEach(m => [logoUrl(data.flyers[m.offer.flyer]), ...tiles(m.offer).map(t => t.url)].forEach(u => u && loadTile(u))); // ready before you lose signal
+  preload(r.stores.find(x => x.id === (pick || a.id)));
   const gap = b.total - a.total, close = gap < 5, s = r.stores.find(x => x.id === pick) || a;
-  const guess = a.rows.filter(x => x.base === 'placeholder').length, sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points), big = s.rows.filter(x => x.bulk);
+  const sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points), big = s.rows.filter(x => x.bulk);
   const per = i => i.unit === 'each' ? 'each' : `per ${i.priceFor || i.unit}`;
   const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`)));
   return [...top,
     h('section.hero', {}, h('div', {}, close ? 'Close call, slight edge to' : 'Best place to shop'), h('h1', {}, a.name), h('div.big.num', {}, money(a.total)), h('div', {}, a.rows.some(x => x.base !== 'yours') ? `About ${money(a.without)} without sales, so roughly ${money(a.saved)} saved.` : `${money(a.without)} without sales. You save ${money(a.saved)}.`)),
-    s.matches ? s.match.length > 0
-      ? h('button.btn.pm', { onclick: () => { pick = s.id; matching = true; draw(true); } }, `Price match at ${s.name}: ${s.match.length} ad${s.match.length > 1 ? 's' : ''} to show`)
-      : h('p.mute', {}, `Nothing worth price matching at ${s.name} for this list.`)
-      : h('p.mute', {}, `${s.name} isn’t known to price match, so there are no ads to show there.`),
-    guess > 0 && h('div.warn', {}, `I’m using rough guesses for the regular price of ${guess} of ${a.rows.length} items, so totals and savings are approximate. Fill in the Prices tab to fix that.`),
-    r.unpriced.length > 0 && h('div.warn', {}, `Left out of every total (no price yet): ${r.unpriced.map(i => i.name).join(', ')}.`),
     h('h2', {}, 'Compare stores'), r.stores.map(x => h('button.store', { 'aria-pressed': String(x === s), onclick: () => { pick = x.id; draw(); } }, h('div', {}, h('b', {}, x.name), h('div.mute', {}, `${x.count('sale')} sale items, save ${money(x.saved)}`)), h('div.num', { style: 'text-align:right' }, h('b', {}, money(x.total)), x !== a && h('div.mute', {}, `+${money(x.total - a.total)}`)))),
     sales.length > 0 && [h('h2', {}, `On sale at ${s.name}`), sales.map(line)],
     big.length > 0 && [h('h2', {}, 'Bigger packs, better value'), h('p.mute', {}, 'You pay more today but less for the amount you get. Not counted in the totals.'),
@@ -121,7 +121,38 @@ function week() {
         h('div.mute', {}, [`Works out to ${money(b.each)} ${per(item)}, instead of ${base === 'yours' ? '' : 'about '}${money(b.usual)}`, b.offer.member && 'members only', b.check].filter(Boolean).join(' · '))), h('div.num', { style: 'text-align:right' }, money(b.cost))))],
     pts.length > 0 && [h('h2', {}, s.loblaw ? 'PC Optimum offers' : 'Other offers'), pts.map(x => h('div.row', {}, h('div.g', {}, h('div.n', {}, x.item.name), h('div.mute', {}, x.points.offer.name)), h('div', {}, x.points.offer.story)))],
     h('h2', {}, 'Everything else'), rest.map(line),
-    h('p.mute', {}, `Flyers checked ${new Date(data.updated).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}`)];
+    r.unpriced.length > 0 && h('p.mute', {}, `Not in the totals, no price yet: ${r.unpriced.map(i => i.name).join(', ')}.`),
+    h('p.mute', {}, `Flyers checked ${new Date(data.updated).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}`),
+    h('div.go', {}, h('button.btn', { onclick: () => { tab = 'shop'; matching = false; change({ 'custom/_trip': s.id }, false); draw(true); } }, `Shop here: ${s.name}, ${money(s.total)}`))];
+}
+// The trip: everything ticked on the list, in the order of the list, with this store's prices when there are any.
+function shop() {
+  const id = trip(), name = STORES[id].name, all = items(), want = all.filter(i => i.on), cart = saved.prices._cart || {}, day = theDay();
+  const s = data && compare(all, saved.prices, data, day).stores.find(x => x.id === id), of = i => s?.rows.find(r => r.item.id === i.id), ad = i => s?.match.find(m => m.item.id === i.id && !m.iffy);
+  if (matching && s) return matchScreen(s);
+  preload(s);
+  const row = i => {
+    const x = of(i), m = ad(i), got = !!cart[i.id];
+    return h(got ? 'div.row.got' : 'div.row', {},
+      h('label.g.tap', {}, h('input', { type: 'checkbox', checked: got, onchange: e => change({ [`prices/_cart/${i.id}`]: e.target.checked ? 1 : null }) }),
+        h('span', {}, h('span.n', {}, i.name, i.qty > 1 && ` × ${i.qty}`), !got && x?.deal && h('span.mute', {}, [x.deal.offer.name, why(x)].filter(Boolean).join(' · ')), !got && m && h('span.sale', {}, `Price match: ${STORES[m.store].name} ad, ${m.offer.multi ? `${m.offer.multi} for ` : ''}${money(m.offer.price)}`))),
+      x && h('div.num', { style: 'text-align:right' }, money(x.cost), !got && x.source === 'sale' && h('div.sale', {}, 'sale')));
+  };
+  const left = want.filter(i => !cart[i.id]), got = want.filter(i => cart[i.id]), known = new Set(Object.values(GROUPS).join(' ').split(' '));
+  const sections = [...Object.entries(GROUPS).map(([g, ids]) => [g, ids.split(' ')]), ['Your own items', left.filter(i => !known.has(i.id)).map(i => i.id)]];
+  const done = () => {
+    if (!confirm(got.length ? `Finish shopping? ${got.length} in the cart will be unticked on your list.${left.length ? ` ${left.length} you didn’t get will stay ticked.` : ''}` : 'Nothing is in the cart. End this trip? Your list stays as it is.')) return;
+    tab = 'list'; matching = false;
+    change({ ...Object.fromEntries(got.map(i => [`items/${i.id}/on`, false])), ...Object.fromEntries(Object.keys(cart).map(k => [`prices/_cart/${k}`, null])), 'custom/_trip': null }, false); draw(true);
+  };
+  return [h('h1', {}, `Shopping at ${name}`), h('p.mute', {}, `${got.length} of ${want.length} in the cart${s ? ` · about ${money(s.total)} in all` : ''}`),
+    s?.matches && s.match.length > 0 && h('button.btn.pm', { onclick: () => { matching = true; draw(true); } }, `Price match: ${s.match.length} ad${s.match.length > 1 ? 's' : ''} to show`),
+    data && !s && h('p.mute', {}, `No ${name} flyer for ${nice(day)}, so there are no prices here.`),
+    !want.length && h('p', {}, 'Nothing is ticked. Tick items on the List tab and they’ll show up here.'),
+    want.length > 0 && !left.length && h('p', {}, h('b', {}, 'That’s everything.')),
+    sections.map(([g, ids]) => { const rows = ids.map(k => left.find(i => i.id === k)).filter(Boolean); return rows.length > 0 && [h('h2', {}, g), rows.map(row)]; }),
+    got.length > 0 && [h('h2', {}, 'In the cart'), got.map(row)],
+    h('div.seg', { style: 'margin-top:28px' }, h('button', { onclick: () => { tab = 'week'; pick = id; draw(true); } }, 'Change store'), h('button', { onclick: done }, 'Done shopping'))];
 }
 // Flyer pages come as 256px tiles, with rows counted from the BOTTOM. Work out which ones cover the part we want.
 function tiles({ view: v, flyer }) {
@@ -192,8 +223,9 @@ function prices() {
 }
 function draw(jump) {
   waiting = false;
-  main.replaceChildren(...{ week, list, prices }[tab]().flat(3).filter(Boolean));
-  nav.replaceChildren(...[['list', 'List'], ['week', 'Best store'], ['prices', 'Prices']].map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
+  if (tab === 'shop' && !trip()) { tab = 'list'; matching = false; } // finished on the other phone
+  main.replaceChildren(...{ week, list, prices, shop }[tab]().flat(3).filter(Boolean));
+  nav.replaceChildren(...[['list', 'List'], ['week', 'Best store'], trip() && ['shop', 'Shopping'], ['prices', 'Prices']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
   if (jump === true) scrollTo(0, 0);
 }
 async function load() {
