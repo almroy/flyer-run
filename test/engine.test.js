@@ -104,3 +104,11 @@ test('gluten-free buns: only the PC ones', () => {
   assert.match(p('PC® GLUTEN FREE BREAD OR BUNS').check, /hamburger/);
   for (const n of ['Promise gluten free hamburger buns', 'Gluten free hamburger buns, 4 PC', 'PC® hamburger buns 8’s', 'PC® GLUTEN FREE HOT DOG BUNS', 'PC® GLUTEN FREE CINNAMON BUNS']) assert.equal(p(n), null, n);
 });
+test('snacks, condiments, bleach: right products only', () => {
+  const p = (id, name, price = 1, desc) => priceOffer(item(id), O('zehrs', name, price, { desc }));
+  const ok = [['yop15', 'YOPLAIT YOP 1.5% DRINKABLE YOGURT, 15 X 200 ML'], ['yop1', 'YOPLAIT YOP 1.5% DRINKABLE YOGURT, 200 ML'], ['gfsoy', 'Kikkoman gluten free soy sauce 296 mL'], ['mustard', "French's yellow mustard 400 ml"], ['salami', 'Mastro sliced Genoa salami 175 g'],
+    ['fruitcup', 'Dole Fruit Bowls, fruit salad with extra cherries 4x107 mL'], ['libert', 'Liberté Greek 0% plain yogurt 750 g'], ['ketchup', "FRENCH'S MUSTARD OR KETCHUP, 1 L"], ['bleach', 'CLOROX BLEACH 2.4 L OR PINE-SOL CLEANER 1.41 L'], ['bleach', 'Clorox concentrated bleach 2.4 L'], ['jalapeno', 'JALAPEÑO PEPPERS'], ['lunchables', 'Schneiders Lunch Mate'], ['tide', 'Tide Powder Laundry Detergent']];
+  for (const [id, n] of ok) { const r = p(id, n); assert.ok(r, n); assert.equal(r.check, '', n); assert.equal(r.cost, 1, n); }
+  for (const [id, n] of [['yop1', 'YOP 12 X 200 ML'], ['yop15', 'YOP 12 X 200 ML'], ['gfsoy', 'Kikkoman soy sauce'], ['mustard', 'Heinz ketchup or mustard'], ['salami', 'Mastro Genoa salami'], ['fruitcup', 'Dole fruit bowls'], ['libert', 'Liberté yogurt tubs']].slice(1)) assert.ok(p(id, n).check, n);
+  for (const [id, n] of [['yop1', 'YOP 12 X 200 ML'], ['yop15', 'YOP, 200 ML'], ['yop1', "YOPLAIT TUBES YOGURT, 8'S"], ['ketchup', 'Heinz ketchup 1 L'], ['ketchup', "French's mustard or Heinz ketchup"], ['mustard', 'Dijon mustard'], ['libert', 'Liberté Méditerranée yogurt tubs'], ['libert', 'Liberté Greek yogurt 2%'], ['bleach', 'Lysol toilet cleaner with bleach'], ['jalapeno', 'Jalapeño cheddar cheese bread'], ['lunchables', 'Lunchables'], ['salami', 'Salami chubs'], ['fruitcup', 'Dole salad kits']]) assert.equal(p(id, n), null, n);
+});

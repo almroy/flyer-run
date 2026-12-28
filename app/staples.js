@@ -22,7 +22,7 @@ export const STAPLES = [
   s('avocado', 'Frozen avocado', '500 g', 'g', 500, 6, 'frozen.*avocado|avocado.*(chunks|frozen)'),
   s('protmilk', 'Protein milk', 'any brand or size', 'ml', 1890, 6.5, 'protein[^,]{0,20} milk|\\bmilk[^,]{0,20}protein|fairlife|joyya|natrel[^,]{0,15} plus|ultra.?p[uūü]r\\b|ultra.?filtered[^,]{0,30} milk|\\bmilk[^,]{0,20}ultra.?filtered', { priceFor: 'carton, about 1.9 L', not: 'shake|\\bbars?\\b|powder|formula|muffin|pancake|cereal|yog|core power' }),
   s('thighs', 'Chicken thighs, boneless skinless', '1 kg', 'g', 1000, 16, '\\bthighs?\\b', { need: 'boneless', not: 'bone.in|skin.on|turkey|breaded|strips|nugget', check: ['skinless', 'check it’s skinless'] }),
-  s('lunchables', 'Lunchables', 'each', 'ct', 1, 5, 'lunchables|lunch mate', { not: 'ham slices' }),
+  s('lunchables', 'Schneiders Lunch Mate', 'each', 'ct', 1, 5, 'lunch ?mate', { not: 'ham slices' }),
   // One exact product on purpose: never add a swap here.
   s('hashbrown', 'McCain Savoury Herb Potato Patties', '600 g bag', 'g', 600, 4.5, 'mccain', { exact: true, need: 'savou?ry herb|breakfast|d[ée]jeuner|potato patt|9.minute|no.flip', check: ['savou?ry herb', 'check it includes Savoury Herb'] }),
   s('breast', 'Chicken breast', '1 kg', 'g', 1000, 17, 'chicken breasts?\\b', { not: 'strips|breaded|stuffed|deli|nugget' }),
@@ -42,7 +42,17 @@ export const STAPLES = [
   s('foil', 'Aluminum foil', 'roll', 'ct', 1, 6, 'alumini?um foil|\\bfoil wrap|alcan'),
   s('graham', 'Honey Maid graham crackers', 'box', 'g', 400, 4.5, 'honey maid|graham (crackers|wafers)', { not: 'annie|goldfish' }),
   s('borax', 'Borax', '2 kg box', 'g', 2000, 8, '\\bborax\\b'),
-  s('tide', 'Tide powder, cold water', 'box', 'ct', 1, 20, 'tide.*powder'),
+  s('tide', 'Tide Powder Laundry Detergent', 'box', 'ct', 1, 20, 'tide.*powder'),
+  s('jalapeno', 'Jalapeño peppers', '225 g', 'g', 225, 1.5, 'jalap|jalep', { not: 'cheese|jack|sauce|popper|chips|dip|pickled|sausage|bread|pretzel|salsa|hummus|burger|stuffed' }),
+  s('libert', 'Liberté Greek Yogurt 0%, Plain', '750 g tub', 'g', 750, 7, 'libert.*yog', { need: '^(?![^]*\\b([1-9]|1[0-2])(\\.\\d+)? ?%)|\\b0 ?%|(fat|non).?(free|fat)', not: '^(?![^]*greek)[^]*m[ée]dit', check: ['^(?=[^]*plain)(?=[^]*(\\b0 ?%|(fat|non).?(free|fat)))', 'check it’s Greek, plain and 0% fat'] }),
+  s('yop15', 'Yoplait YOP drinkable yogurt, 15-pack', '15 x 200 ml', 'ml', 3000, 15, '\\byop\\b', { exact: true, need: '\\b1\\d ?(x|pk|pack|ct|.s\\b)', check: ['\\b15 ?(x|pk|pack|ct|.s\\b)', 'check it’s the 15-pack'] }),
+  s('yop1', 'Yoplait YOP drinkable yogurt, single', '200 ml bottle', 'ml', 200, 1.75, '\\byop\\b', { exact: true, not: '\\b([2-9]|1\\d) ?(x|pk|pack|ct|.s\\b)|^(?![^]*200)[^]*\\b1 ?l\\b' }),
+  s('gfsoy', 'Kikkoman Gluten Free Soy Sauce', 'bottle', 'ml', 296, 5, 'kikkoman.*soy|soy.*kikkoman', { check: ['gluten.?free', 'check it’s the gluten-free one'] }),
+  s('ketchup', 'French’s Tomato Ketchup', '1 L', 'ml', 1000, 5, 'french.?s((?!heinz)[^])*ketchup'),
+  s('mustard', 'Yellow mustard', '400 ml', 'ml', 400, 2.5, '\\bmustard\\b', { not: 'dijon|honey|powder|seed|pretzel|greens|\\bham\\b|dressing|grain|pickle|chips', check: ['yellow', 'check it’s yellow mustard'] }),
+  s('salami', 'Genoa salami, sliced', '175 g', 'g', 175, 5, 'genoa', { check: ['slice', 'check it’s sliced'] }),
+  s('fruitcup', 'Dole Fruit Bowls, Fruit Salad with Extra Cherries', '4-cup pack', 'ml', 428, 4.25, '\\bdole\\b.*(fruit (bowl|cup|salad)|cherr)', { exact: true, check: ['cherr', 'check it includes Extra Cherries'] }),
+  s('bleach', 'Bleach', '2.4 L', 'ml', 2400, 5.5, '\\bbleach\\b|\\bjavex\\b', { not: 'with bleach|bleach.?free|non.?chlorine|colou?r.?safe|bathroom|hair|bleach (spray|pen|gel|wipes|foam|cleaner)' }),
   s('buns', 'Hamburger buns', '8-pack', 'ct', 8, 3.5, 'burger[^,]{0,20} buns|\\bbuns 8', { not: 'gluten' }),
   // One exact product on purpose: never add a swap here.
   s('gfbuns', 'PC Gluten Free Hamburger Buns', '320 g bag of 4', 'ct', 4, 7.25, 'gluten.?free.*buns|buns.*gluten.?free', { exact: true, need: '(^|[a-z,] ?)pc\\b|president.{0,2}s choice', not: '^(?![^]*burger)[^]*(hot dog|cinnamon|hot cross)', check: ['burger', 'check it’s the hamburger buns'] }),
@@ -50,10 +60,10 @@ export const STAPLES = [
 
 // Order of the sections on the List tab.
 export const GROUPS = {
-  Produce: 'redpep cucumber tomato gronion bananas oranges strawb raspb blackb blueb',
-  Meat: 'breast thighs beef lunchables',
-  'Dairy & eggs': 'eggs eggwhite milk protmilk yogurt butter marble strings',
+  Produce: 'redpep jalapeno cucumber tomato gronion bananas oranges strawb raspb blackb blueb',
+  Meat: 'breast thighs beef salami lunchables',
+  'Dairy & eggs': 'eggs eggwhite milk protmilk yogurt libert yop15 yop1 butter marble strings',
   Frozen: 'kale avocado hashbrown',
-  Pantry: 'buns gfbuns spag gfspag gfoats tacoshell tacoseason graham darkchoc',
-  Household: 'tide borax saran foil',
+  Pantry: 'buns gfbuns spag gfspag gfoats tacoshell tacoseason graham darkchoc fruitcup gfsoy ketchup mustard',
+  Household: 'tide bleach borax saran foil',
 };
