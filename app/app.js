@@ -2,6 +2,7 @@ import { STAPLES, GROUPS } from './staples.js';
 import { STORES, compare } from './engine.js';
 import { DB_URL } from './config.js';
 import { LiveList, applyAll, flatten } from './sync.js';
+const OWN = /^c\d+$/;
 const KEY = 'flyer-run', main = document.getElementById('main'), nav = document.getElementById('nav');
 const money = n => '$' + n.toFixed(2);
 // Everything is written with textContent, so flyer text and shared links can never inject markup.
@@ -10,10 +11,11 @@ const h = (tag, props = {}, ...kids) => {
   for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
   e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
 };
-let saved = { items: {}, custom: {}, prices: {} }, data = null, error = '', tab = 'list', pick = null, matching = false, when = 'today';
+let saved = { items: {}, custom: {}, prices: {} }, data = null, error = '', tab = 'list', pick = null, matching = false, editing = false, when = 'today';
 try { saved = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { alert('This phone would not save the change. Turn off Private Browsing and try again.'); } };
-const items = () => [...STAPLES, ...Object.entries(saved.custom).map(([id, name]) => ({ id, name, unit: 'each', qty: 1, typical: 0 }))].map(i => ({ ...i, on: false, ...saved.items[i.id] }));
+// `custom` holds your own items (c123: name) and new names for built-in ones (eggs: name).
+const items = () => [...STAPLES.map(i => ({ ...i, name: saved.custom[i.id] || i.name })), ...Object.entries(saved.custom).filter(([id]) => OWN.test(id)).map(([id, name]) => ({ id, name, unit: 'each', qty: 1, typical: 0 }))].map(i => ({ ...i, on: false, ...saved.items[i.id] }));
 // The one way anything is edited: paths like 'items/eggs/on'. null deletes.
 const change = (updates, redraw = true) => { applyAll(saved, updates); save(); live?.push(updates); if (redraw) draw(); };
 const set = (id, v) => change(Object.fromEntries(Object.entries(v).map(([k, x]) => [`items/${id}/${k}`, x])));
@@ -37,7 +39,7 @@ function clean(x) {
   const num = (v, max) => Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : 0, out = { items: {}, custom: {}, prices: {} };
   // Older versions stored extras as an array.
   const extras = Array.isArray(x.custom) ? x.custom.map(c => [c.id, c.name]) : Object.entries(x.custom || {});
-  for (const [id, name] of extras.slice(0, 200)) if (/^c\d+$/.test(id)) out.custom[id] = String(name).slice(0, 60);
+  for (const [id, name] of extras.slice(0, 200)) if ((OWN.test(id) || STAPLES.some(i => i.id === id)) && name) out.custom[id] = String(name).slice(0, 60);
   const ids = new Set([...STAPLES.map(i => i.id), ...Object.keys(out.custom)].sort());
   for (const [id, v] of Object.entries(x.items || {})) if (ids.has(id)) { out.items[id] = {}; if ('on' in v) out.items[id].on = !!v.on; if ('qty' in v) out.items[id].qty = Math.max(1, Math.round(num(v.qty, 99))); }
   for (const [id, v] of Object.entries(x.prices || {})) if (ids.has(id)) { out.prices[id] = {}; for (const s in STORES) if (num(v[s], 999)) out.prices[id][s] = num(v[s], 999); }
@@ -155,8 +157,8 @@ function list() {
   const all = items(), n = all.filter(i => i.on).length, box = h('input', { type: 'text', placeholder: 'e.g. Pickles', 'aria-label': 'New item name', enterkeyhint: 'done', maxlength: 60 });
   const row = i => h(i.on ? 'div.row.on' : 'div.row', {},
     h('label.g.tap', {}, h('input', { type: 'checkbox', checked: i.on, onchange: e => set(i.id, { on: e.target.checked }) }), h('span', {}, h('span.n', {}, i.name), h('span.mute', {}, i.unit))),
-    i.on ? h('div.step', {}, h('button', { 'aria-label': `Fewer ${i.name}`, onclick: () => set(i.id, { qty: Math.max(1, i.qty - 1) }) }, '−'), h('span.num', {}, String(i.qty)), h('button', { 'aria-label': `More ${i.name}`, onclick: () => set(i.id, { qty: Math.min(99, i.qty + 1) }) }, '+'))
-      : /^c\d+$/.test(i.id) && h('button.btn.alt', { 'aria-label': `Delete ${i.name}`, onclick: () => change(Object.fromEntries(Object.keys(flatten({ items: { [i.id]: saved.items[i.id] || {} }, prices: { [i.id]: saved.prices[i.id] || {} }, custom: { [i.id]: '' } })).map(k => [k, null]))) }, 'Delete'));
+    editing ? h('button.btn.alt', { 'aria-label': `Rename ${i.name}`, onclick: () => rename(i) }, 'Rename') : i.on ? h('div.step', {}, h('button', { 'aria-label': `Fewer ${i.name}`, onclick: () => set(i.id, { qty: Math.max(1, i.qty - 1) }) }, '−'), h('span.num', {}, String(i.qty)), h('button', { 'aria-label': `More ${i.name}`, onclick: () => set(i.id, { qty: Math.min(99, i.qty + 1) }) }, '+'))
+      : OWN.test(i.id) && h('button.btn.alt', { 'aria-label': `Delete ${i.name}`, onclick: () => change(Object.fromEntries(Object.keys(flatten({ items: { [i.id]: saved.items[i.id] || {} }, prices: { [i.id]: saved.prices[i.id] || {} }, custom: { [i.id]: '' } })).map(k => [k, null]))) }, 'Delete'));
   const tick = on => change(Object.fromEntries(all.map(i => [`items/${i.id}/on`, on])));
   const add = name => {
     if (!name) return;
@@ -164,11 +166,15 @@ function list() {
     change({ ...(!have && { [`custom/${id}`]: name }), [`items/${id}/on`]: true });
     main.querySelector('.add input').focus(); // ready for the next one
   };
+  const rename = i => {
+    const name = prompt('New name:', i.name)?.trim().slice(0, 60); if (!name || name === i.name) return;
+    change({ [`custom/${i.id}`]: STAPLES.some(s => s.id === i.id && s.name === name) ? null : name });
+  };
   const known = new Set(Object.values(GROUPS).join(' ').split(' ')), extra = all.filter(i => !known.has(i.id));
   return [h('h1', {}, 'Grocery App'), h('p.mute', {}, 'Tap what you want this week, then Go.'),
     h('h2', {}, 'New Items to Add'), h('p.mute', {}, 'Anything you add stays on your list for next time.'),
     h('form.add', { onsubmit: e => { e.preventDefault(); add(box.value.trim()); } }, box, h('button.btn', {}, 'Add')), extra.map(row),
-    h('div.seg', {}, h('button', { onclick: () => tick(true) }, 'Tick all'), h('button', { disabled: !n, onclick: () => tick(false) }, 'Clear ticks')),
+    h('div.seg', {}, h('button', { onclick: () => tick(true) }, 'Tick all'), h('button', { disabled: !n, onclick: () => tick(false) }, 'Clear ticks'), h('button', { 'aria-pressed': String(editing), onclick: () => { editing = !editing; draw(); } }, editing ? 'Done' : 'Edit names')),
     Object.entries(GROUPS).map(([g, ids]) => [h('h2', {}, g), ids.split(' ').map(id => row(all.find(i => i.id === id)))]),
     sharing(),
     h('div.go', {}, h('button.btn', { disabled: !n, onclick: go }, n ? `Go: check flyers for ${n} item${n > 1 ? 's' : ''}` : 'Tick something to start'))];
@@ -181,7 +187,7 @@ function prices() {
 function draw(jump) {
   waiting = false;
   main.replaceChildren(...{ week, list, prices }[tab]().flat(3).filter(Boolean));
-  nav.replaceChildren(...[['list', 'List'], ['week', 'Best store'], ['prices', 'Prices']].map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; matching = false; draw(true); } }, l)));
+  nav.replaceChildren(...[['list', 'List'], ['week', 'Best store'], ['prices', 'Prices']].map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
   if (jump === true) scrollTo(0, 0);
 }
 async function load() {

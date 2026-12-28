@@ -7,7 +7,7 @@ export const STAPLES = [
   s('eggs', 'Eggs', 'dozen', 'ct', 12, 4.5, '\\beggs\\b', { not: 'chocolate|kinder|nog|cadbury|liquid|roll' }),
   s('milk', 'Whole milk 3%', '4 L', 'ml', 4000, 6.5, 'homogenized|homo milk|3\\.25'),
   s('oranges', 'Navel oranges', '3 lb bag', 'g', 1360, 6, '\\boranges\\b', { not: 'juice|drink|soda' }),
-  s('darkchoc', 'Dark chocolate 70%, PC', '100 g bar', 'g', 100, 3.5, 'pc.{0,3} chocolate bar, 100', { swap: 'lindt excellence' }),
+  s('darkchoc', 'Dark chocolate 70%', '100 g bar', 'g', 100, 3.5, 'lindt excellence|dark chocolate|pc.{0,3} chocolate bar, 100', { not: 'chip|cover|almond|cookie|biscuit|baking|milk' }),
   s('yogurt', 'Greek yogurt 0%', '750 g tub', 'g', 750, 6, 'greek yog', { swap: 'libert. yogurt tubs' }),
   s('redpep', 'Red peppers', 'each', 'ct', 1, 2, 'red (bell |sweet )?peppers?\\b', { qty: 2, not: 'sauce|hot|roasted|crushed' }),
   s('cucumber', 'Cucumbers', 'each', 'ct', 1, 2, '(english|seedless) cucumbers', { qty: 2, not: 'mini' }),
