@@ -63,7 +63,8 @@ export const STAPLES = [
   s('filters', 'No. 4 Cone Coffee Filters', '100 filters', 'ct', 100, 4.5, '(coffee|cone|paper|no\\.? ?4|# ?4)[^,]{0,15} filters?\\b', { not: 'reusable|coffee ?maker|water|basket|furnace', check: ['cone|(#|no\\.?|number) ?4\\b', 'check they’re No. 4 cone'] }),
   s('soy', 'Kikkoman Soy Sauce', 'bottle', 'ml', 296, 4.5, 'kikkoman.*soy|soy.*kikkoman', { not: 'gluten.?free soy' }),
   s('crisponion', 'President’s Choice Crispy Onions', 'pack', 'ct', 1, 3.5, '(crispy|fried) onions?\\b(?! ring)', { exact: true, need: PC, check: ['crispy', 'check it’s Crispy Onions'] }),
-  s('krafgreek', 'Kraft Cucumber Greek Dressing & Marinade', '355 ml', 'ml', 355, 5.99, 'kraft.*(dressing|marinade)', { need: '^(?![^]*425)|355|cucumber.{0,3}greek', check: ['cucumber.{0,3}greek', 'check it includes Cucumber Greek'] }),
+  // One exact product on purpose (the Pure line, not regular Kraft dressing): never add a swap here.
+  s('krafgreek', 'Kraft Pure Dressing & Marinade Cucumber Greek', '355 ml bottle', 'ml', 355, 5.99, '\\bpure\\b.{0,12}kraft|kraft.*(dressing|marinade|\\bpure\\b)', { exact: true, need: '\\bpure\\b|\\b355\\b|cucumber.{0,3}greek', not: 'peanut', check: ['cucumber.{0,3}greek', 'check it includes Pure Cucumber Greek'] }),
   s('buns', 'Hamburger buns', '8-pack', 'ct', 8, 3.5, 'burger[^,]{0,20} buns|\\bbuns 8', { not: 'gluten' }),
   // One exact product on purpose: never add a swap here.
   s('gfbuns', 'PC Gluten Free Hamburger Buns', '320 g bag of 4', 'ct', 4, 7.25, 'gluten.?free.*buns|buns.*gluten.?free', { exact: true, need: PC, not: '^(?![^]*burger)[^]*(hot dog|cinnamon|hot cross)', check: ['burger', 'check it’s the hamburger buns'] }),
