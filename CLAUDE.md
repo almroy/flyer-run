@@ -10,3 +10,4 @@
 - Flyer page tiles count rows from the bottom. After touching the price match pictures, look at them: automated checks can't tell a wrong picture from a right one.
 - After adding or widening an item in `app/staples.js`, run `NODE_USE_ENV_PROXY=1 node scripts/fetch-flyers.mjs` and commit the data: sizes, per-lb prices and price match pictures are only collected for ads that match the list.
 - The shopping trip is stored as `custom/_trip` (store id) and `prices/_cart/<item>` (1). The database rules refuse other names, and one refused write blocks all syncing, so test any new saved field against `database.rules.json` first.
+- The app is called CartScout, but the storage key (`KEY` in `app/app.js`), the repository name and the web address stay `flyer-run`: changing the key or address would disconnect every phone.

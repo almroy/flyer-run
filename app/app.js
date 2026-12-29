@@ -3,6 +3,7 @@ import { STORES, compare } from './engine.js';
 import { DB_URL } from './config.js';
 import { LiveList, applyAll, flatten } from './sync.js';
 const OWN = /^c\d+$/;
+// KEY is where each phone keeps its list and sharing connection. Never change it, not even to rename the app: every phone would look wiped.
 const KEY = 'flyer-run', main = document.getElementById('main'), nav = document.getElementById('nav');
 const money = n => '$' + n.toFixed(2);
 // Everything is written with textContent, so flyer text and shared links can never inject markup.
@@ -56,7 +57,7 @@ function clean(x) {
 }
 function receive() {
   const hash = location.hash; if (!/^#[sj]=/.test(hash)) return;
-  if (hash[1] === 'j' && navigator.standalone === false) { alert('If Flyer Run is on your home screen: copy this page’s link, open the app from its icon, and tap Join at the bottom of the Home tab.'); }
+  if (hash[1] === 'j' && navigator.standalone === false) { alert('If CartScout is on your home screen: copy this page’s link, open the app from its icon, and tap Join at the bottom of the Home tab.'); }
   history.replaceState(null, '', location.pathname);
   importCode(hash);
 }
@@ -212,7 +213,7 @@ function list() {
     change({ [`custom/${i.id}`]: STAPLES.some(s => s.id === i.id && s.name === name) ? null : name });
   };
   const known = new Set(Object.values(GROUPS).join(' ').split(' ')), extra = all.filter(i => !known.has(i.id));
-  return [h('h1', {}, 'Grocery App'), h('p.mute', {}, 'Tap what you want this week, then Go.'),
+  return [h('div.brand', {}, h('img', { src: 'logo.png', alt: '', width: 76, height: 76 }), h('div', {}, h('h1', {}, 'CartScout'), h('p.mute', {}, 'Find it cheaper. Shop smarter.'))), h('p.mute', {}, 'Tap what you want this week, then Go.'),
     h('h2', {}, 'New Items to Add'), h('p.mute', {}, 'Anything you add stays on your list for next time.'),
     h('form.add', { onsubmit: e => { e.preventDefault(); add(box.value.trim()); } }, box, h('button.btn', {}, 'Add')), extra.map(row),
     h('div.seg', {}, h('button', { onclick: () => tick(true) }, 'Tick all'), h('button', { disabled: !n, onclick: () => tick(false) }, 'Clear ticks'), h('button', { 'aria-pressed': String(editing), onclick: () => { editing = !editing; draw(); } }, editing ? 'Done' : 'Edit names')),

@@ -1,4 +1,4 @@
-# Flyer Run
+# CartScout
 
 Compares this week's No Frills, Walmart, Superstore, Zehrs and Sobeys flyers against a grocery list and picks the cheapest store.
 
