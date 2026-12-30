@@ -11,7 +11,7 @@ const money = n => '$' + n.toFixed(2);
 const h = (tag, props = {}, ...kids) => {
   const [t, ...c] = tag.split('.'), e = document.createElement(t); e.className = c.join(' ');
   for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
-  e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
+  e.append(...kids.flat(Infinity).filter(k => k != null && k !== false)); return e;
 };
 let saved = { items: {}, custom: {}, prices: {} }, data = null, error = '', tab = 'list', pick = null, matching = false, editing = false, when = 'today';
 try { saved = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
@@ -227,7 +227,7 @@ function meat() {
     d.meats.map(group),
     d.none.length > 0 && h('p.mute', { style: 'margin-top:20px' }, `Not in any flyer: ${d.none.map(m => all.find(i => i.id === m.id).name).join(', ')}.`),
     r.missing.length > 0 && h('p.mute', {}, `No flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}.`),
-    d.others.length > 0 && [h('h1', { style: 'margin-top:36px' }, 'Also cheap'), d.others.map(group)],
+    d.others.length > 0 && [h('h1', { style: 'margin-top:36px' }, 'Also in the flyers'), d.others.map(group)],
     h('div.go', {}, h('button.btn', { onclick: back }, n ? `Back to my list, ${n} item${n > 1 ? 's' : ''}` : 'Back to my list'))];
 }
 function list() {
@@ -263,7 +263,7 @@ function refresh() { if (newer && !typing() && !matching && !editing && tab !== 
 function draw(jump) {
   waiting = false;
   if (tab === 'shop' && !trip()) { tab = 'list'; matching = false; } // finished on the other phone
-  main.replaceChildren(...{ week, list, shop, meat }[tab]().flat(3).filter(Boolean));
+  main.replaceChildren(...{ week, list, shop, meat }[tab]().flat(Infinity).filter(Boolean));
   nav.replaceChildren(...[['list', 'Home'], ['week', 'Best store'], trip() && ['shop', 'Shopping']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === (tab === 'meat' ? 'list' : tab) ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
   if (jump === true) { scrollTo(0, 0); refresh(); }
 }
