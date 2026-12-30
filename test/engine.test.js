@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { packSize, priceOffer, compare } from '../app/engine.js';
-import { flyerDates, viewOf, fullName } from '../scripts/fetch-flyers.mjs';
+import { flyerDates, viewOf, fullName, combine } from '../scripts/fetch-flyers.mjs';
 import { STAPLES, GROUPS } from '../app/staples.js';
 const item = id => STAPLES.find(s => s.id === id), D = '2026-12-28';
 const O = (store, name, price, x = {}) => ({ store, name, price, from: '2026-12-25', to: '2026-12-30', ...x });
@@ -155,4 +155,13 @@ test('a flyer that runs over New Year keeps the right years', async () => {
 test('butter potatoes, margarine, mustard oil and sliced chicken are not deals', () => {
   for (const [id, n] of [['butter', 'BUTTER POTATOES GOLD, RUSSET OR RED, 5 LB BAG'], ['butter', "BECEL OR I CAN'T BELIEVE IT'S NOT BUTTER, 800 G MARGARINE OR STICKS, 454 G"], ['mustard', 'Dabur mustard oil.'], ['breast', 'PC® BLUE MENU® SLICED CHICKEN BREASTS, 400 G']]) assert.equal(priceOffer(item(id), O('zehrs', n, 5)), null, n);
   assert.equal(priceOffer(item('butter'), O('zehrs', 'LACTANTIA BUTTER, 454 G', 5)).cost, 5);
+});
+test('one broken flyer never costs another store, or a flyer that is still running', () => {
+  const F = (store, from, to, name) => ({ flyer: { store, from, to }, offers: [{ store, name, price: 1, from, to }] });
+  const old = combine([F('zehrs', '2026-12-30', '2027-01-06', 'old zehrs'), F('sobeys', '2026-12-25', '2026-12-31', 'old sobeys'), F('walmart', '2026-12-25', '2026-12-30', 'old walmart')], null, '2026-12-30');
+  const r = combine([F('walmart', '2026-12-31', '2027-01-06', 'new walmart'), F('zehrs', '2026-12-30', '2027-01-06', 'new zehrs')], old, '2026-12-31');
+  assert.deepEqual(r.offers.map(o => o.name).sort(), ['new walmart', 'new zehrs', 'old sobeys']); // walmart's old one has ended, zehrs came through fresh
+  assert.deepEqual(r.kept.map(f => f.store), ['sobeys']);
+  assert.equal(combine([F('zehrs', '2026-12-31', '2027-01-06', 'reissued')], old, '2026-12-31').offers.filter(o => o.store === 'zehrs').length, 1);
+  for (const o of r.offers) assert.equal(r.flyers[o.flyer].store, o.store); // pictures still point at the right flyer
 });

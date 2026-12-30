@@ -11,3 +11,4 @@
 - After adding or widening an item in `app/staples.js`, run `NODE_USE_ENV_PROXY=1 node scripts/fetch-flyers.mjs` and commit the data: sizes, per-lb prices and price match pictures are only collected for ads that match the list.
 - The shopping trip is stored as `custom/_trip` (store id) and `prices/_cart/<item>` (1). The database rules refuse other names, and one refused write blocks all syncing, so test any new saved field against `database.rules.json` first.
 - The app is called CartScout, but the storage key (`KEY` in `app/app.js`), the repository name and the web address stay `flyer-run`: changing the key or address would disconnect every phone.
+- Each flyer is fetched on its own (`loadFlyer`), and `combine()` keeps the last good copy of a flyer that is still running if it fails. A store with no flyer is always listed on Best store as "No flyer", never hidden.

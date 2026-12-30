@@ -3,7 +3,7 @@ on:
   push: { branches: [main] }
   workflow_dispatch:
   schedule:
-    - cron: '17 11 * * *' # every day, early morning in Ontario: stores change flyers on different days
+    - cron: '17 11,22 * * *' # early morning and late afternoon in Ontario, every day: stores change flyers on different days
 permissions: { contents: write, pages: write, id-token: write }
 concurrency: { group: publish }
 jobs:

@@ -104,9 +104,12 @@ function week() {
   if (!data) return [h('p.mute', {}, 'Checking the flyers…')];
   const day = theDay(), r = compare(items(), saved.prices, data, day), [a, b] = r.stores;
   const top = [h('div.seg', { role: 'group', 'aria-label': 'Shopping day' }, [['today', 'Today'], ['sunday', `Sunday, ${sunday().toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`]].map(([k, l]) => h('button', { 'aria-pressed': String(when === k), onclick: () => { when = k; pick = null; draw(); } }, l)))];
-  if (r.missing.length) top.push(h('div.warn', {}, `Left out, no flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}. New flyers are picked up every morning.`));
+  // The refresh runs twice a day, so two days of silence means it's broken.
+  if (Date.now() - new Date(data.updated) > 48 * 36e5) top.push(h('div.warn', {}, `Flyers haven’t updated since ${new Date(data.updated).toLocaleDateString('en-CA', { weekday: 'long', month: 'short', day: 'numeric' })}. Prices and stores may be out of date.`));
+  // Every store is always listed. One without a flyer says so instead of disappearing.
+  const absent = r.missing.map(s => h('div.store.none', {}, h('div', {}, h('b', {}, STORES[s].name), h('div.mute', {}, `No flyer for ${nice(day)} yet, so it’s not compared`))));
   if (r.stores.length < 2) {
-    return [h('h1', {}, 'Waiting on flyers'), ...top, h('p.mute', {}, 'I won’t pick a store until at least two have flyers to compare.')];
+    return [h('h1', {}, 'Waiting on flyers'), ...top, h('p.mute', {}, 'I won’t pick a store until at least two have flyers to compare.'), ...absent];
   }
   if (!a.rows.length && !r.unpriced.length) return [h('h1', {}, 'Nothing to compare yet'), ...top, h('p', {}, 'Tick what you need on the Home tab, then tap Go.')];
   preload(r.stores.find(x => x.id === (pick || a.id)));
@@ -116,7 +119,7 @@ function week() {
   const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`)));
   return [...top,
     !a.rows.length ? h('p', {}, 'Your own items have no usual price, so I can’t total them. Pick any store below to shop.') : h('section.hero', {}, h('div', {}, close ? 'Close call, slight edge to' : 'Best place to shop'), h('h1', {}, a.name), h('div.big.num', {}, money(a.total)), h('div', {}, a.rows.some(x => x.base !== 'yours') ? `About ${money(a.without)} without sales, so roughly ${money(a.saved)} saved.` : `${money(a.without)} without sales. You save ${money(a.saved)}.`)),
-    h('h2', {}, 'Compare stores'), r.stores.map(x => h('button.store', { 'aria-pressed': String(x === s), onclick: () => { pick = x.id; draw(); } }, h('div', {}, h('b', {}, x.name), h('div.mute', {}, a.rows.length ? `${x.count('sale')} sale item${x.count('sale') === 1 ? '' : 's'}, save ${money(x.saved)}` : `${x.own.length || 'None'} of your items in the flyer`)), a.rows.length > 0 && h('div.num', { style: 'text-align:right' }, h('b', {}, money(x.total)), x !== a && h('div.mute', {}, `+${money(x.total - a.total)}`)))),
+    h('h2', {}, 'Compare stores'), r.stores.map(x => h('button.store', { 'aria-pressed': String(x === s), onclick: () => { pick = x.id; draw(); } }, h('div', {}, h('b', {}, x.name), h('div.mute', {}, a.rows.length ? `${x.count('sale')} sale item${x.count('sale') === 1 ? '' : 's'}, save ${money(x.saved)}` : `${x.own.length || 'None'} of your items in the flyer`)), a.rows.length > 0 && h('div.num', { style: 'text-align:right' }, h('b', {}, money(x.total)), x !== a && h('div.mute', {}, `+${money(x.total - a.total)}`)))), absent,
     sales.length > 0 && [h('h2', {}, `On sale at ${s.name}`), sales.map(line)],
     s.own.length > 0 && [h('h2', {}, `Your own items in the ${s.name} flyer`), h('p.mute', {}, 'Matched by name only, so check the ad. Not counted in the totals.'),
       s.own.map(({ item, offer: o }) => h('div.row', {}, pic(o), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, o.name)), h('div.num', {}, money(o.price))))],

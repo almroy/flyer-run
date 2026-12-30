@@ -1,6 +1,6 @@
 // Pulls the weekly flyers for each store and writes app/data/flyers.json.
-// Uses an unofficial Flipp feed. If anything looks wrong it exits non-zero and leaves the old file alone.
-import { writeFile } from 'node:fs/promises';
+// Uses an unofficial Flipp feed. A flyer that looks wrong is skipped; if most do, it exits non-zero and leaves the old file alone.
+import { readFile, writeFile } from 'node:fs/promises';
 import { STAPLES } from '../app/staples.js';
 import { matchType } from '../app/engine.js';
 const POSTAL = process.env.POSTAL_CODE || 'L2T1A1', API = 'https://backflipp.wishabi.com/flipp';
@@ -41,26 +41,19 @@ export function fullName(i, desc = '') {
   const more = desc.replace(/\s+/g, ' ').replace(/\s*\b(product of|cut by|available)\b.*/i, '').trim().slice(0, 160);
   return (brand && !n.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${n}` : n) + (more ? `, ${more}` : '');
 }
-async function main() {
-  const list = await get('flyers'), all = list.flyers || list;
-  const chosen = all.filter(f => MERCHANT[f.merchant] && (/weekly/i.test(f.name) || /^flyer$/i.test(f.name.trim())));
-  const missing = Object.keys(MERCHANT).filter(m => !chosen.some(f => f.merchant === m));
-  // One missing store shouldn't hold up the rest: the app says who was left out.
-  if (missing.length) console.log(`::warning::No weekly flyer found for: ${missing.join(', ')}`);
-  if (missing.length > Object.keys(MERCHANT).length - 2) throw new Error('Fewer than two stores have a flyer');
-  const flyers = [], offers = [];
-  for (const f of chosen) {
-    const d = await get(`flyers/${f.id}`), items = d.items || d, store = MERCHANT[f.merchant], dates = flyerDates(f), seen = new Set();
-    if (!Array.isArray(items) || items.length < 20) throw new Error(`${f.merchant} flyer looks empty`);
-    const flyer = flyers.push({ store, name: f.name, ...dates, path: f.path, logo: f.merchant_logo || null, width: f.width, height: f.height, zoom: (f.resolutions || []).length - 1 }) - 1;
-    for (const i of items) {
-      const name = i.name && (store === 'sobeys' ? fullName(i) : i.name), key = `${(name || '').toLowerCase()}|${i.price}`;
-      if (!name || seen.has(key)) continue;
-      seen.add(key);
-      offers.push({ id: i.id, store, name, price: Number(i.price) || null, from: dates.from,
-        to: i.valid_to && i.valid_to < f.valid_to ? day(i.valid_to) : dates.to, img: i.cutout_image_url || null, flyer, view: viewOf(i, d.pages) });
-    }
+// Everything about one flyer. Throws if any of it looks wrong, so half a flyer is never published.
+async function loadFlyer(f) {
+  const d = await get(`flyers/${f.id}`), items = d.items || d, store = MERCHANT[f.merchant], dates = flyerDates(f), seen = new Set(), offers = [];
+  if (!Array.isArray(items) || items.length < 20) throw new Error('looks empty');
+  const flyer = { store, name: f.name, ...dates, path: f.path, logo: f.merchant_logo || null, width: f.width, height: f.height, zoom: (f.resolutions || []).length - 1 };
+  for (const i of items) {
+    const name = i.name && (store === 'sobeys' ? fullName(i) : i.name), key = `${(name || '').toLowerCase()}|${i.price}`;
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    offers.push({ id: i.id, store, name, price: Number(i.price) || null, from: dates.from,
+      to: i.valid_to && i.valid_to < f.valid_to ? day(i.valid_to) : dates.to, img: i.cutout_image_url || null, view: viewOf(i, d.pages) });
   }
+  if (offers.filter(o => o.price).length < 10) throw new Error('has almost no prices');
   // Sizes, per-pound pricing and member prices only exist on the detail record. Fetch it for list items only.
   const detail = async o => { const r = await get(`items/${o.id}`); return r.item || r; }, details = new Map();
   const vague = offers.filter(o => o.store === 'sobeys' && o.price);
@@ -78,8 +71,31 @@ async function main() {
     if (/member pric/i.test(`${i.pre_price_text} ${i.sale_story}`)) o.member = true;
   }
   for (const o of offers) if (!want.includes(o)) delete o.view;
-  if (offers.filter(o => o.price).length < 100) throw new Error('Too few prices: the feed may have changed');
-  await writeFile(new URL('../app/data/flyers.json', import.meta.url), JSON.stringify({ updated: new Date().toISOString(), flyers, offers }));
-  console.log(flyers, `${offers.length} offers, ${want.length} checked in detail`);
+  return { flyer, offers };
+}
+// Put the fresh flyers together. Any flyer we already had that is still running but didn't come through this time is kept.
+// Stores reissue a flyer with corrected dates, so sharing either end counts as the same flyer.
+export function combine(fresh, old, today) {
+  const parts = [...fresh];
+  (old?.flyers || []).forEach((f, n) => {
+    const covered = fresh.some(({ flyer: x }) => x.store === f.store && (x.from === f.from || x.to === f.to || (x.from <= f.from && x.to >= f.to)));
+    if (f.to >= today && !covered) parts.push({ flyer: f, offers: old.offers.filter(o => o.flyer === n), kept: true });
+  });
+  return { flyers: parts.map(p => p.flyer), offers: parts.flatMap((p, flyer) => p.offers.map(o => ({ ...o, flyer }))), kept: parts.filter(p => p.kept).map(p => p.flyer) };
+}
+async function main() {
+  const warn = m => console.log(`::warning::${m}`), list = await get('flyers'), all = list.flyers || list;
+  const chosen = all.filter(f => MERCHANT[f.merchant] && (/weekly/i.test(f.name) || /^flyer$/i.test(f.name.trim())));
+  // Each flyer stands alone: a store that is missing or broken never holds up the others. The app says who was left out.
+  for (const m of Object.keys(MERCHANT)) if (!chosen.some(f => f.merchant === m)) warn(`No weekly flyer found for ${m}`);
+  const fresh = [];
+  for (const f of chosen) try { fresh.push(await loadFlyer(f)); } catch (e) { warn(`${f.merchant} flyer skipped (${f.name}): ${e.message}`); }
+  if (new Set(fresh.map(p => p.flyer.store)).size < 2) throw new Error('Fewer than two stores came through: the feed may have changed');
+  if (fresh.flatMap(p => p.offers).filter(o => o.price).length < 100) throw new Error('Too few prices: the feed may have changed');
+  const file = new URL('../app/data/flyers.json', import.meta.url), old = await readFile(file, 'utf8').then(JSON.parse).catch(() => null);
+  const { flyers, offers, kept } = combine(fresh, old, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
+  for (const f of kept) warn(`Kept the earlier copy of the ${f.store} flyer, ${f.from} to ${f.to}`);
+  await writeFile(file, JSON.stringify({ updated: new Date().toISOString(), flyers, offers }));
+  console.log(flyers.map(f => `${f.store} ${f.from} to ${f.to}`).join('\n'), `\n${offers.length} offers`);
 }
 if (process.argv[1]?.endsWith('fetch-flyers.mjs')) main().catch(e => { console.error(e.message); process.exit(1); });
