@@ -1,5 +1,6 @@
 import { STAPLES, GROUPS } from './staples.js';
 import { STORES, compare } from './engine.js';
+import { meatDeals } from './meats.js';
 import { DB_URL } from './config.js';
 import { LiveList, applyAll, flatten } from './sync.js';
 const OWN = /^c\d+$/;
@@ -103,7 +104,7 @@ function week() {
   if (error) return [h('h1', {}, 'Flyers didn’t load'), h('p', {}, error), h('button.btn', { onclick: load }, 'Try again')];
   if (!data) return [h('p.mute', {}, 'Checking the flyers…')];
   const day = theDay(), r = compare(items(), saved.prices, data, day), [a, b] = r.stores;
-  const top = [h('div.seg', { role: 'group', 'aria-label': 'Shopping day' }, [['today', 'Today'], ['sunday', `Sunday, ${sunday().toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`]].map(([k, l]) => h('button', { 'aria-pressed': String(when === k), onclick: () => { when = k; pick = null; draw(); } }, l)))];
+  const top = [dayPicker()];
   // The refresh runs twice a day, so two days of silence means it's broken.
   if (Date.now() - new Date(data.updated) > 48 * 36e5) top.push(h('div.warn', {}, `Flyers haven’t updated since ${new Date(data.updated).toLocaleDateString('en-CA', { weekday: 'long', month: 'short', day: 'numeric' })}. Prices and stores may be out of date.`));
   // Every store is always listed. One without a flyer says so instead of disappearing.
@@ -122,7 +123,7 @@ function week() {
     h('h2', {}, 'Compare stores'), r.stores.map(x => h('button.store', { 'aria-pressed': String(x === s), onclick: () => { pick = x.id; draw(); } }, h('div', {}, h('b', {}, x.name), h('div.mute', {}, a.rows.length ? `${x.count('sale')} sale item${x.count('sale') === 1 ? '' : 's'}, save ${money(x.saved)}` : `${x.own.length || 'None'} of your items in the flyer`)), a.rows.length > 0 && h('div.num', { style: 'text-align:right' }, h('b', {}, money(x.total)), x !== a && h('div.mute', {}, `+${money(x.total - a.total)}`)))), absent,
     sales.length > 0 && [h('h2', {}, `On sale at ${s.name}`), sales.map(line)],
     s.own.length > 0 && [h('h2', {}, `Your own items in the ${s.name} flyer`), h('p.mute', {}, 'Matched by name only, so check the ad. Not counted in the totals.'),
-      s.own.map(({ item, offer: o }) => h('div.row', {}, pic(o), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, o.name)), h('div.num', {}, money(o.price))))],
+      s.own.map(({ item, offer: o }) => h('div.row', {}, pic(o), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, o.name)), h('div.num', {}, money(o.price) + (o.per ? `/${o.per}` : ''))))],
     big.length > 0 && [h('h2', {}, 'Bigger packs, better value'), h('p.mute', {}, 'You pay more today but less for the amount you get. Not counted in the totals.'),
       big.map(({ item, base, bulk: b }) => h('div.row', {}, pic(b.offer), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, b.offer.name),
         h('div.mute', {}, [`Works out to ${money(b.each)} ${per(item)}, instead of ${base === 'yours' ? '' : 'about '}${money(b.usual)}`, b.offer.member && 'members only', b.check].filter(Boolean).join(' · '))), h('div.num', { style: 'text-align:right' }, money(b.cost))))],
@@ -142,7 +143,7 @@ function shop() {
     const x = of(i), m = ad(i), got = !!cart[i.id], own = s?.own.find(o => o.item.id === i.id);
     return h(got ? 'div.row.got' : 'div.row', {},
       h('label.g.tap', {}, h('input', { type: 'checkbox', checked: got, onchange: e => change({ [`prices/_cart/${i.id}`]: e.target.checked ? 1 : null }) }),
-        h('span', {}, h('span.n', {}, i.name, i.qty > 1 && ` × ${i.qty}`), !got && x?.deal && h('span.mute', {}, [x.deal.offer.name, why(x)].filter(Boolean).join(' · ')), !got && own && h('span.mute', {}, `In the flyer, check it’s the right one: ${own.offer.name}, ${money(own.offer.price)}`), !got && m && h('span.sale', {}, `Price match: ${STORES[m.store].name} ad, ${m.offer.multi ? `${m.offer.multi} for ` : ''}${money(m.offer.price)}`))),
+        h('span', {}, h('span.n', {}, i.name, i.qty > 1 && ` × ${i.qty}`), !got && x?.deal && h('span.mute', {}, [x.deal.offer.name, why(x)].filter(Boolean).join(' · ')), !got && own && h('span.mute', {}, `In the flyer, check it’s the right one: ${own.offer.name}, ${money(own.offer.price)}${own.offer.per ? `/${own.offer.per}` : ''}`), !got && m && h('span.sale', {}, `Price match: ${STORES[m.store].name} ad, ${m.offer.multi ? `${m.offer.multi} for ` : ''}${money(m.offer.price)}`))),
       x && h('div.num', { style: 'text-align:right' }, money(x.cost), !got && x.source === 'sale' && h('div.sale', {}, 'sale')));
   };
   const left = want.filter(i => !cart[i.id]), got = want.filter(i => cart[i.id]), known = new Set(Object.values(GROUPS).join(' ').split(' '));
@@ -198,6 +199,37 @@ function matchScreen(s) {
     good.length > 0 && h('p', {}, h('b', {}, `Up to ${money(s.matchGain)} off`)), good.map(card),
     ask.length > 0 && [h('h2', {}, 'Worth asking, may be refused'), h('p.mute', {}, 'These come from a store with the same owner, or the flyer doesn’t give the size or name your exact kind. Not counted in the savings.'), ask.map(card)]];
 }
+// Tick an item by name, making it one of your own items if the list doesn't have it.
+function addNamed(name) {
+  const have = items().find(i => i.name.toLowerCase() === name.toLowerCase()), id = have ? have.id : 'c' + Date.now();
+  change({ ...(!have && { [`custom/${id}`]: name }), [`items/${id}/on`]: true });
+}
+// Dinners start here: which meats are in the flyers for shopping day, and what a pound costs. Opens on Sunday, their usual day.
+function openMeat() { tab = 'meat'; when = 'sunday'; draw(true); load(); }
+function dayPicker() {
+  return h('div.seg', { role: 'group', 'aria-label': 'Shopping day' }, [['today', 'Today'], ['sunday', `Sunday, ${sunday().toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`]].map(([k, l]) => h('button', { 'aria-pressed': String(when === k), onclick: () => { when = k; pick = null; draw(); } }, l)));
+}
+function meat() {
+  const back = () => { tab = 'list'; draw(true); }, head = [h('button.btn.alt', { onclick: back }, '‹ Back'), h('h1', { style: 'margin-top:16px' }, 'Meat in the flyers')];
+  if (error) return [...head, h('p', {}, error), h('button.btn', { onclick: load }, 'Try again')];
+  if (!data) return [...head, h('p.mute', {}, 'Checking the flyers…')];
+  const day = theDay(), all = items(), d = meatDeals(data, day), r = compare([], {}, data, day), known = d.contested;
+  const row = x => h('div.row', {}, pic(x.offer), h('div.g', {}, h('div.n', {}, STORES[x.offer.store].name), h('div.mute', {}, x.offer.name),
+    h('div.mute', {}, [`until ${nice(x.offer.to)}`, x.offer.member && 'members only', x.check, x.offer.note].filter(Boolean).join(' · '))),
+    h('div.num', { style: 'text-align:right' }, x.lb ? h('b', {}, `${x.lb.upTo ? 'from ' : ''}${money(x.lb.each)}/lb`) : h('span.mute', {}, 'weight not given'), !x.offer.per && h('div.mute', {}, `${x.offer.multi ? `${x.offer.multi}/` : ''}${money(x.offer.price)}${x.offer.multi ? '' : ' a pack'}`)));
+  const group = ({ meat: m, ads }) => {
+    const i = all.find(a => a.id === m.id) || all.find(a => a.name.toLowerCase() === m.name.toLowerCase()), on = !!i?.on;
+    return [h('div.meathead', {}, h('h2', {}, i?.name || m.name), h('button.btn' + (on ? '.alt' : ''), { 'aria-label': `${on ? 'Remove' : 'Add'} ${m.name}`, onclick: () => on ? set(i.id, { on: false }) : i ? set(i.id, { on: true }) : addNamed(m.name) }, on ? '✓ On list' : 'Add')), ads.map(row)];
+  };
+  const [w, w2] = d.wins, n = all.filter(i => i.on).length;
+  return [...head, h('p.mute', {}, 'Compared by the pound. These are flyer prices, so check they’re good ones.'), dayPicker(),
+    w && h('div.warn', {}, w2?.[1] === w[1] ? `No single store wins: ${d.wins.filter(x => x[1] === w[1]).map(x => STORES[x[0]].name).join(' and ')} are tied.` : `Of the ${known} meats below at more than one store, ${STORES[w[0]].name} is cheapest on ${w[1]}.`),
+    d.meats.map(group),
+    d.none.length > 0 && h('p.mute', { style: 'margin-top:20px' }, `Not in any flyer: ${d.none.map(m => all.find(i => i.id === m.id).name).join(', ')}.`),
+    r.missing.length > 0 && h('p.mute', {}, `No flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}.`),
+    d.others.length > 0 && [h('h1', { style: 'margin-top:36px' }, 'Also cheap'), d.others.map(group)],
+    h('div.go', {}, h('button.btn', { onclick: back }, n ? `Back to my list, ${n} item${n > 1 ? 's' : ''}` : 'Back to my list'))];
+}
 function list() {
   const all = items(), n = all.filter(i => i.on).length, box = h('input', { type: 'text', placeholder: 'e.g. Pickles', 'aria-label': 'New item name', enterkeyhint: 'done', maxlength: 60 });
   const row = i => h(i.on ? 'div.row.on' : 'div.row', {},
@@ -207,8 +239,7 @@ function list() {
   const tick = on => change(Object.fromEntries(all.map(i => [`items/${i.id}/on`, on])));
   const add = name => {
     if (!name) return;
-    const have = all.find(i => i.name.toLowerCase() === name.toLowerCase()), id = have ? have.id : 'c' + Date.now();
-    change({ ...(!have && { [`custom/${id}`]: name }), [`items/${id}/on`]: true });
+    addNamed(name);
     main.querySelector('.add input').focus(); // ready for the next one
   };
   const rename = i => {
@@ -217,6 +248,7 @@ function list() {
   };
   const known = new Set(Object.values(GROUPS).join(' ').split(' ')), extra = all.filter(i => !known.has(i.id));
   return [h('div.brand', {}, h('img', { src: 'logo.png', alt: '', width: 76, height: 76 }), h('div', {}, h('h1', {}, 'CartScout'), h('p.mute', {}, 'Find it cheaper. Shop smarter.'))), h('p.mute', {}, 'Tap what you want this week, then Go.'),
+    h('button.btn.meatgo', { onclick: openMeat }, 'What meat is on sale this week?'),
     h('h2', {}, 'New Items to Add'), h('p.mute', {}, 'Anything you add stays on your list for next time.'),
     h('form.add', { onsubmit: e => { e.preventDefault(); add(box.value.trim()); } }, box, h('button.btn', {}, 'Add')), extra.map(row),
     h('div.seg', {}, h('button', { onclick: () => tick(true) }, 'Tick all'), h('button', { disabled: !n, onclick: () => tick(false) }, 'Clear ticks'), h('button', { 'aria-pressed': String(editing), onclick: () => { editing = !editing; draw(); } }, editing ? 'Done' : 'Edit names')),
@@ -227,12 +259,12 @@ function list() {
 async function go() { tab = 'week'; matching = false; pick = null; data = null; draw(true); await load(); }
 // A new version is ready: load it by itself, but never mid-typing, while comparing stores, or with an ad on screen at the till.
 let newer = false, worker = null;
-function refresh() { if (newer && !typing() && !matching && !editing && tab !== 'week') { newer = false; try { if (tab === 'shop') sessionStorage.setItem(KEY + '-back', '1'); } catch {} location.reload(); } }
+function refresh() { if (newer && !typing() && !matching && !editing && tab !== 'week' && tab !== 'meat') { newer = false; try { if (tab === 'shop') sessionStorage.setItem(KEY + '-back', '1'); } catch {} location.reload(); } }
 function draw(jump) {
   waiting = false;
   if (tab === 'shop' && !trip()) { tab = 'list'; matching = false; } // finished on the other phone
-  main.replaceChildren(...{ week, list, shop }[tab]().flat(3).filter(Boolean));
-  nav.replaceChildren(...[['list', 'Home'], ['week', 'Best store'], trip() && ['shop', 'Shopping']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === tab ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
+  main.replaceChildren(...{ week, list, shop, meat }[tab]().flat(3).filter(Boolean));
+  nav.replaceChildren(...[['list', 'Home'], ['week', 'Best store'], trip() && ['shop', 'Shopping']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === (tab === 'meat' ? 'list' : tab) ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
   if (jump === true) { scrollTo(0, 0); refresh(); }
 }
 async function load() {
@@ -243,7 +275,7 @@ async function load() {
   gentleDraw();
 }
 draw(); load(); receive(); live?.connect(); setInterval(() => live?.flush(), 15000); addEventListener('online', () => live?.connect()); addEventListener('hashchange', receive);
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; live?.connect(); refresh(); worker?.update().catch(() => {}); if (tab === 'week') load(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; live?.connect(); refresh(); worker?.update().catch(() => {}); if (tab === 'week' || tab === 'meat') load(); });
 if ('serviceWorker' in navigator) {
   let had = navigator.serviceWorker.controller; // the very first install is not an update
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { newer = true; refresh(); } had = true; });

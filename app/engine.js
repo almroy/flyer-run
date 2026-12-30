@@ -108,7 +108,8 @@ export function compare(items, prices, data, day) {
       return c ? [{ item: x.item, ...c, gain: round(x.cost - c.cost), sure: x.source === 'sale' || x.source === 'yours' }] : [];
     }).sort((a, b) => !!a.iffy - !!b.iffy || b.gain - a.gain);
     // Items typed in by hand have no usual price to compare with, so just report the ad.
-    const own = unpriced.filter(i => best[i.id][s]).map(i => ({ item: i, offer: best[i.id][s].offer }));
+    // Read straight from the flyers, because per-pound ads can't be priced for an item with no weight.
+    const own = unpriced.flatMap(item => { const o = offers.filter(o => o.store === s && o.price && matchType(item, o)).sort((a, b) => a.price - b.price)[0]; return o ? [{ item, offer: o }] : []; });
     return { id: s, ...STORES[s], rows: r, own, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + (m.iffy ? 0 : m.gain), 0)),
       count: k => r.filter(x => x.source === k).length };
   }).sort((a, b) => a.total - b.total);

@@ -3,6 +3,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { STAPLES } from '../app/staples.js';
 import { matchType } from '../app/engine.js';
+import { isMeat } from '../app/meats.js';
 const POSTAL = process.env.POSTAL_CODE || 'L2T1A1', API = 'https://backflipp.wishabi.com/flipp';
 const MERCHANT = { 'No Frills': 'nofrills', Walmart: 'walmart', 'Real Canadian Superstore': 'superstore', Zehrs: 'zehrs', Sobeys: 'sobeys' };
 const get = async p => {
@@ -41,6 +42,8 @@ export function fullName(i, desc = '') {
   const more = desc.replace(/\s+/g, ' ').replace(/\s*\b(product of|cut by|available)\b.*/i, '').trim().slice(0, 160);
   return (brand && !n.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${n}` : n) + (more ? `, ${more}` : '');
 }
+// Some ads leave out "/lb" but print the matching price per kg ("4.49 ... 9.90/kg", also typed "9:90/kg" and "15 41/kg").
+export const kgSays = (o, i) => [...`${o.name} ${i.description || ''} ${i.disclaimer_text || ''}`.matchAll(/(\d+)(?:[.: ](\d{1,2}))?\s*\/\s*kg/gi)].some(m => o.price && Math.abs(+`${m[1]}.${m[2] || 0}` / 2.2046 - o.price) < 0.06);
 // Everything about one flyer. Throws if any of it looks wrong, so half a flyer is never published.
 async function loadFlyer(f) {
   const d = await get(`flyers/${f.id}`), items = d.items || d, store = MERCHANT[f.merchant], dates = flyerDates(f), seen = new Set(), offers = [];
@@ -58,12 +61,12 @@ async function loadFlyer(f) {
   const detail = async o => { const r = await get(`items/${o.id}`); return r.item || r; }, details = new Map();
   const vague = offers.filter(o => o.store === 'sobeys' && o.price);
   for (let k = 0; k < vague.length; k += 5) await Promise.all(vague.slice(k, k + 5).map(async o => { const i = await detail(o); details.set(o, i); o.name = fullName({ name: o.name }, i.description || ''); }));
-  const loose = STAPLES.map(({ need, ...s }) => s), want = offers.filter(o => loose.some(s => matchType(s, o)));
+  const loose = STAPLES.map(({ need, ...s }) => s), want = offers.filter(o => loose.some(s => matchType(s, o)) || isMeat(o));
   for (const o of want) {
     const i = details.get(o) || await detail(o);
     o.price = Number(i.current_price) || null;
     o.desc = i.description || ''; o.story = i.sale_story || ''; o.note = i.disclaimer_text || '';
-    if (/\blb\b/i.test(i.price_text || '')) o.per = 'lb';
+    if (/\blb\b/i.test(i.price_text || '') || kgSays(o, i)) o.per = 'lb';
     if (/\/\s*100\s*g\b/i.test(i.price_text || '')) o.per = '100 g';
     // "2/ $10 or $6.29 EA."
     const multi = (i.pre_price_text || '').match(/^\s*(\d+)\s*(?:\/|for)/i);

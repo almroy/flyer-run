@@ -30,6 +30,11 @@ export const STAPLES = [
   s('superfries', 'McCain Superfries, Crinkle Cut', '650 g', 'g', 650, 4, 'mccain.*fries|superfries', { not: 'sweet potato', check: ['crinkle', 'check it includes Crinkle Cut'] }),
   s('breast', 'Chicken breast', '1 kg', 'g', 1000, 17, 'chicken breasts?\\b', { not: 'strips|breaded|stuffed|deli|nugget|sliced' }),
   s('beef', 'Ground beef, grass-fed', '900 g', 'g', 900, 16, 'ground beef', { need: 'grass' }),
+  s('drumsticks', 'Chicken drumsticks', '1 kg', 'g', 1000, 9, '\\bdrumsticks?\\b', { not: 'breaded|turkey|ice cream|frozen dessert|cone' }),
+  s('leanbeef', 'Lean ground beef', '900 g', 'g', 900, 14, '\\blean ground beef', { not: 'pork|plant|beyond|meatball|burger|patties' }),
+  s('fish', 'White fish (cod, tilapia, basa…)', '800 g', 'g', 800, 16, '\\b(tilapia|basa|cod|sole|poll[aou]ck|haddock|haddon|halibut|trout|pickerel)\\b|fish fillets?', { not: 'breaded|battered|sticks|\\bbits\\b|burger|cakes|smoked|salted|surimi|flavoured|biscuit|\\boil\\b|liver|cat |dog|shoe', check: ['fil+ets?|filets?', 'check it’s fillets, not whole fish'] }),
+  s('shrimp', 'Shrimp', '400 g', 'g', 400, 11, 'shrimp|prawns?\\b', { not: 'breaded|battered|chips|appetizer|sauce|\\btray|\\bring\\b|coconut|cracker|paste|noodle|dumpling|tempura|flavour|cat |wonton|roll' }),
+  s('salmon', 'Salmon', '450 g', 'g', 450, 16, '\\bsalmon\\b', { not: 'smoked|gravlax|wellington|canned|clover leaf|gold seal|burger|cat |dog|sushi|jerky|roll|breaded' }),
   s('gronion', 'Green onions', 'bunch', 'ct', 1, 1.5, 'green onions'),
   s('butter', 'Butter', '454 g', 'g', 454, 6, '\\bbutter\\b', { not: 'peanut|tart|croissant|shortbread|nut |almond|chicken|cookie|cups|squash|body|popcorn|potato|margarine|not butter' }),
   s('eggwhite', 'Egg whites', '500 g', 'g', 500, 5, 'egg whites'),
@@ -73,7 +78,7 @@ export const STAPLES = [
 // Order of the sections on the Home tab.
 export const GROUPS = {
   Produce: 'livelettuce haven babycarrot whiteonion redpep jalapeno cucumber tomato gronion bananas oranges strawb raspb blackb blueb',
-  Meat: 'breast thighs beef salami lunchables',
+  'Meat & fish': 'breast thighs drumsticks leanbeef beef fish shrimp salmon salami lunchables',
   'Dairy & eggs': 'eggs eggwhite milk protmilk libert yop15 yop1 butter marble strings',
   Frozen: 'kale avocado hashbrown superfries',
   Pantry: 'buns gfbuns spag gfspag gfoats tacoshell tacoseason graham darkchoc fruitcup gfsoy soy ketchup mustard krafgreek crisponion filters',

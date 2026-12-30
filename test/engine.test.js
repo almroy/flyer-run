@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { packSize, priceOffer, compare } from '../app/engine.js';
 import { flyerDates, viewOf, fullName, combine } from '../scripts/fetch-flyers.mjs';
 import { STAPLES, GROUPS } from '../app/staples.js';
+import { meatDeals } from '../app/meats.js';
+import { kgSays } from '../scripts/fetch-flyers.mjs';
 const item = id => STAPLES.find(s => s.id === id), D = '2026-12-28';
 const O = (store, name, price, x = {}) => ({ store, name, price, from: '2026-12-25', to: '2026-12-30', ...x });
 const data = offers => ({ offers, flyers: ['nofrills', 'walmart', 'superstore', 'zehrs', 'sobeys'].map(store => ({ store, from: '2026-12-25', to: '2026-12-30' })) });
@@ -164,4 +166,34 @@ test('one broken flyer never costs another store, or a flyer that is still runni
   assert.deepEqual(r.kept.map(f => f.store), ['sobeys']);
   assert.equal(combine([F('zehrs', '2026-12-31', '2027-01-06', 'reissued')], old, '2026-12-31').offers.filter(o => o.store === 'zehrs').length, 1);
   for (const o of r.offers) assert.equal(r.flyers[o.flyer].store, o.store); // pictures still point at the right flyer
+});
+const meat = (id, ...offers) => { const r = meatDeals(data(offers), D); return [...r.meats, ...r.others].find(x => x.meat.id === id)?.ads || []; };
+test('meat is compared by the pound', () => {
+  const lb = (id, n, price, x) => { const a = meat(id, O('nofrills', n, price, x))[0]; return a?.lb && +a.lb.each.toFixed(2); };
+  assert.equal(lb('breast', 'CHICKEN BREAST, 1.25 kg, $10 per package', 3.63, { per: 'lb' }), 3.63);
+  assert.equal(lb('beef', 'GRASS FED LEAN GROUND BEEF, 2X450G', 16.5), 8.32);
+  assert.equal(lb('salmon', 'FRESH ATLANTIC SALMON PORTIONS, 113 G', 4.5), 18.06);
+  assert.equal(lb('shrimp', 'SEAQUEST® PACIFIC RAW WHITE SHRIMP, 16-20 per lb, frozen 300 g', 8), 12.1);
+  assert.equal(lb('fish', 'SEAQUEST® WHOLE POMPANO, 800 G OR TILAPIA, 1.36 KG', 9), 3); // its own size, not the pompano's
+  assert.equal(lb('fish', 'Basa Fillets', 4.98, { desc: '680 g - 715 g' }), 3.32); // the smaller size of a range
+  assert.equal(lb('drumsticks', 'PC® CHICKEN THIGHS DRUMSTICKS, up to 870 g', 9), 4.69);
+  assert.equal(meat('drumsticks', O('nofrills', 'PC® CHICKEN THIGHS DRUMSTICKS, up to 870 g', 9))[0].lb.upTo, true);
+  assert.equal(meat('fish', O('zehrs', 'TILAPIA FILLETS', 9))[0].lb, null); // no weight: say so, never guess
+});
+test('meat lookalikes stay out', () => {
+  for (const [id, n] of [['shrimp', 'Finute shrimp chips'], ['shrimp', 'COMPLIMENTS Cooked Shrimp in Ring with Sauce, 227 g'], ['fish', 'HIGH LINER BREADED OR BATTERED FISH, 350-700 G'], ['fish', 'POLLOCK FLAVOURED FLAKES, 227 G'], ['salmon', 'PC® SMOKED SALMON, 125/150 G'],
+    ['leanbeef', 'LEAN GROUND BEEF & PORK BRICK, 450 g'], ['leanbeef', 'BEYOND MEAT PLANT-BASED BURGERS, LEAN GROUND BEEF, 226 g'], ['breast', 'PC® SLICED CHICKEN BREASTS, 400 G'], ['thighs', 'PC® CHICKEN THIGHS DRUMSTICKS, up to 870 g'], ['Pork roast', 'PC® WORLD OF FLAVOURS PORK ROAST, 730 g'], ['Steak', 'SEAQUEST YELLOWFIN TUNA STEAK, 92 g']]) assert.equal(meat(id, O('nofrills', n, 9)).length, 0, n);
+});
+test('meat: cheapest pound first, one ad per store, ties shared, expired ads out', () => {
+  const r = meatDeals(data([O('zehrs', 'SALMON, 454 G', 12), O('nofrills', 'SALMON, 454 G', 10), O('nofrills', 'SALMON, 227 G', 9), O('walmart', 'SALMON, 454 G', 10), O('sobeys', 'SALMON, 454 G', 1, { to: '2026-12-27' })]), D);
+  assert.deepEqual(r.meats[0].ads.map(a => a.offer.store), ['nofrills', 'walmart', 'zehrs']);
+  assert.deepEqual(Object.fromEntries(r.wins), { nofrills: 1, walmart: 1 }); assert.equal(r.none.length, 7);
+});
+test('a per-kg price in the small print means the ad is per pound', () => {
+  assert.ok(kgSays({ name: 'Drumsticks, Family Size 9.9/kg', price: 4.49 }, {})); assert.ok(kgSays({ name: 'Pork Roasts 9:90/kg', price: 4.49 }, {}));
+  assert.ok(!kgSays({ name: 'Ham 500 g', price: 4.49 }, { description: '15.00/kg' }));
+});
+test('a hand-typed item finds a per-pound ad', () => {
+  const r = compare([{ id: 'c1', name: 'Pork tenderloin', unit: 'each', qty: 1, typical: 0, on: true }], {}, data([O('nofrills', "PORK TENDERLOIN,2's", 2.99, { per: 'lb' })]), D);
+  assert.equal(r.stores.find(s => s.id === 'nofrills').own[0].offer.price, 2.99);
 });
