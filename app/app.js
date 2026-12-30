@@ -104,7 +104,7 @@ function week() {
   if (!data) return [h('p.mute', {}, 'Checking the flyers…')];
   const day = theDay(), r = compare(items(), saved.prices, data, day), [a, b] = r.stores;
   const top = [h('div.seg', { role: 'group', 'aria-label': 'Shopping day' }, [['today', 'Today'], ['sunday', `Sunday, ${sunday().toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`]].map(([k, l]) => h('button', { 'aria-pressed': String(when === k), onclick: () => { when = k; pick = null; draw(); } }, l)))];
-  if (r.missing.length) top.push(h('div.warn', {}, `Left out, no flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}. New flyers usually appear Thursday or Friday.`));
+  if (r.missing.length) top.push(h('div.warn', {}, `Left out, no flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}. New flyers are picked up every morning.`));
   if (r.stores.length < 2) {
     return [h('h1', {}, 'Waiting on flyers'), ...top, h('p.mute', {}, 'I won’t pick a store until at least two have flyers to compare.')];
   }

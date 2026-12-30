@@ -145,3 +145,14 @@ test('items typed in by hand still show flyer ads, outside the totals', () => {
   const s = compare([item('butter'), { id: 'c1', name: 'Dill pickles', unit: 'each', qty: 1, typical: 0 }], {}, data([O('walmart', "Bick's dill pickles 1 L", 4)]), D).stores.find(s => s.id === 'walmart');
   assert.deepEqual(s.own.map(o => [o.item.id, o.offer.price]), [['c1', 4]]); assert.equal(s.total, 6);
 });
+test('a flyer that runs over New Year keeps the right years', async () => {
+  const { flyerDates } = await import('../scripts/fetch-flyers.mjs');
+  const f = (name, a, b) => flyerDates({ name, valid_from: a, valid_to: b });
+  assert.deepEqual(f('Weekly Flyer - Valid Thursday, December 31 - Wednesday, January 06', '2027-01-01T00:00:00-05:00', '2027-01-06T23:59:59-05:00'), { from: '2026-12-31', to: '2027-01-06' });
+  assert.deepEqual(f('Weekly Flyer - Valid Wednesday, December 30 - Wednesday, January 6', '2026-12-30T00:00:00-05:00', '2027-01-06T23:59:59-05:00'), { from: '2026-12-30', to: '2027-01-06' });
+  assert.deepEqual(f('Weekly Flyer - Valid Friday, December 25 - Thursday, December 31', '2026-12-25T00:00:00-05:00', '2026-12-31T23:59:59-05:00'), { from: '2026-12-25', to: '2026-12-31' });
+});
+test('butter potatoes, margarine, mustard oil and sliced chicken are not deals', () => {
+  for (const [id, n] of [['butter', 'BUTTER POTATOES GOLD, RUSSET OR RED, 5 LB BAG'], ['butter', "BECEL OR I CAN'T BELIEVE IT'S NOT BUTTER, 800 G MARGARINE OR STICKS, 454 G"], ['mustard', 'Dabur mustard oil.'], ['breast', 'PC® BLUE MENU® SLICED CHICKEN BREASTS, 400 G']]) assert.equal(priceOffer(item(id), O('zehrs', n, 5)), null, n);
+  assert.equal(priceOffer(item('butter'), O('zehrs', 'LACTANTIA BUTTER, 454 G', 5)).cost, 5);
+});

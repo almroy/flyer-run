@@ -19,7 +19,8 @@ const day = s => s.slice(0, 10), MONTHS = 'january february march april may june
 export function flyerDates(f) {
   const d = [...f.name.matchAll(new RegExp(`(${MONTHS.join('|')})\\s+(\\d{1,2})`, 'gi'))].map(m => `${String(MONTHS.indexOf(m[1].toLowerCase()) + 1).padStart(2, '0')}-${m[2].padStart(2, '0')}`);
   if (d.length !== 2) return { from: day(f.valid_from), to: day(f.valid_to) };
-  const y = +f.valid_from.slice(0, 4);
+  // A flyer printed "December 31 - January 6" can have a feed date of January 1: it still starts in the old year.
+  const y = +f.valid_from.slice(0, 4) - (d[0] > '12' && f.valid_from.slice(5, 7) === '01' ? 1 : 0);
   return { from: `${y}-${d[0]}`, to: `${d[1] < d[0] ? y + 1 : y}-${d[1]}` };
 }
 // The part of the flyer page to show a cashier: the item plus enough around it to include the price.
