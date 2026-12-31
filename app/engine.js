@@ -60,7 +60,13 @@ export function priceOffer(item, offer) {
 const LOBLAW = /\bpc\b[®™ ]|president.{0,2}s choice|no name|farmer.{0,2}s market|life at home/i, HOUSE = { walmart: /great value|your fresh market|equate|our finest/i, sobeys: /compliments|panache/i };
 const houseBrand = (o, at) => STORES[o.store].loblaw ? !STORES[at].loblaw && LOBLAW.test(o.offer.name) : !!HOUSE[o.store]?.test(o.offer.name);
 export const round = n => Math.round(n * 100) / 100;
-export const activeOffers = (data, day) => data.offers.filter(o => o.from <= day && day <= o.to);
+// They have PC Optimum and no other card. Elsewhere, a members-only ad counts at the price printed for everyone else, or not at all.
+const theirs = o => {
+  if (!o.member || STORES[o.store].loblaw) return [o];
+  const full = +(o.note || '').match(/(\d+\.\d\d)\s*without/i)?.[1];
+  return full ? [{ ...o, price: full, member: false, off: 0, pct: 0, story: '', note: '' }] : [];
+};
+export const activeOffers = (data, day) => data.offers.filter(o => o.from <= day && day <= o.to).flatMap(theirs);
 export const storesWithFlyer = (data, day) => Object.keys(STORES).filter(s => data.flyers.some(f => f.store === s && f.from <= day && day <= f.to));
 
 // Regular price: yours for this store > average of yours elsewhere > placeholder.
@@ -113,9 +119,12 @@ export function compare(items, prices, data, day) {
     // Items typed in by hand have no usual price to compare with, so just report the ad.
     // Read straight from the flyers, because per-pound ads can't be priced for an item with no weight.
     const own = unpriced.flatMap(item => { const o = offers.filter(o => o.store === s && o.price && matchType(item, o)).sort((a, b) => a.price - b.price)[0]; return o ? [{ item, offer: o }] : []; });
+    // The family only collects PC Optimum, so points count at the Loblaw stores alone.
     // Loyalty points on anything on the list, whether or not the ad also has a price. Other wording is only worth showing when there's no price.
     const points = list.flatMap(item => { const seen = new Set(); return offers.filter(o => o.store === s && o.story).flatMap(offer => {
-      const pts = pointsIn(offer.story), m = (pts || !offer.price) && matchType(item, offer);
+      const pts = pointsIn(offer.story);
+      if (pts && !STORES[s].loblaw) return [];
+      const m = (pts || !offer.price) && matchType(item, offer);
       if (!m || seen.has(offer.name)) return [];
       seen.add(offer.name);
       return [{ item, offer, pts, check: m.swap && item.match ? 'substitute' : item.check && !new RegExp(item.check[0], 'i').test(m.all) ? item.check[1] : '' }];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { packSize, priceOffer, compare, pointsIn } from '../app/engine.js';
+import { packSize, priceOffer, compare, pointsIn, activeOffers } from '../app/engine.js';
 import { flyerDates, viewOf, fullName, combine } from '../scripts/fetch-flyers.mjs';
 import { STAPLES, GROUPS } from '../app/staples.js';
 import { meatDeals, saving, cutRules } from '../app/meats.js';
@@ -222,7 +222,13 @@ test('points are called out for everything on the list, priced or not', () => {
   assert.equal(pointsIn("That's like $10 toward your groceries 1,000 Scene+ PTS when you buy 1"), '1,000 pts');
   assert.equal(pointsIn('PC Optimum Get 5,000 pts, $5 back in points'), '5,000 pts'); assert.equal(pointsIn('SAVE UP TO 33%'), null); assert.equal(pointsIn(undefined), null);
   const I = (id, name, on = true) => ({ id, name, unit: 'each', qty: 1, typical: 0, on }), story = '500 pts';
-  const r = compare([I('c1', 'Pickles'), I('c2', 'Olives'), I('c3', 'Crackers', false)], {}, data([O('zehrs', 'PICKLES', 4, { story }), O('zehrs', 'OLIVES', null, { story }), O('zehrs', 'CRACKERS', 3, { story }), O('nofrills', 'PICKLES', 4, { story: 'SAVE 20%' })]), D);
+  const r = compare([I('c1', 'Pickles'), I('c2', 'Olives'), I('c3', 'Crackers', false)], {}, data([O('zehrs', 'PICKLES', 4, { story }), O('zehrs', 'OLIVES', null, { story }), O('zehrs', 'CRACKERS', 3, { story }), O('nofrills', 'PICKLES', 4, { story: 'SAVE 20%' }), O('sobeys', 'PICKLES', 4, { story: '100 Scene+ PTS when you buy 2' })]), D);
   const at = s => r.stores.find(x => x.id === s)?.points.map(p => p.item.name);
-  assert.deepEqual(at('zehrs'), ['Pickles', 'Olives']); assert.deepEqual(at('nofrills') || [], []); // unticked items and plain sales stay out
+  assert.deepEqual(at('zehrs'), ['Pickles', 'Olives']); assert.deepEqual(at('nofrills'), []); assert.deepEqual(at('sobeys'), []); // unticked items and plain sales stay out
+});
+test('members-only prices count at the PC Optimum stores alone', () => {
+  const p = (store, note) => activeOffers(data([O(store, 'SHRIMP, 340 G', 8.99, { member: true, off: 1, story: 'MEMBERS SAVE $1', note })]), D).map(o => [o.price, !!o.member]);
+  assert.deepEqual(p('nofrills', ''), [[8.99, true]]);
+  assert.deepEqual(p('sobeys', '9.99 without Scene+ Card'), [[9.99, false]]);
+  assert.deepEqual(p('sobeys', ''), []);
 });

@@ -1,5 +1,5 @@
 import { STAPLES, GROUPS } from './staples.js';
-import { STORES, compare } from './engine.js';
+import { STORES, compare, pointsIn } from './engine.js';
 import { meatDeals, saving, cutRules } from './meats.js';
 import { DB_URL } from './config.js';
 import { LiveList, applyAll, flatten } from './sync.js';
@@ -101,7 +101,7 @@ const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x
 const pic = o => o.img && /^https?:\/\//.test(o.img) && h('img', { src: o.img.replace(/^http:/, 'https:'), alt: '', loading: 'lazy', onerror: e => e.target.remove() });
 
 const saves = d => d && [d.save > 0 && h('div.sale', {}, `save ${d.about ? 'about ' : ''}${d.upTo ? 'up to ' : ''}${money(d.save)}${d.perLb ? '/lb' : ''}`), h('div.sale', {}, `${d.upTo ? 'up to ' : ''}${d.pct}% off`)];
-const says = o => o.story && h('div.mute', {}, `Flyer says: ${o.story}`); // the store's own words
+const says = o => o.story && (STORES[o.store].loblaw || !pointsIn(o.story)) && h('div.mute', {}, `Flyer says: ${o.story}`); // the store's own words
 
 const theDay = () => when === 'today' ? iso(new Date()) : iso(sunday());
 const preload = s => s?.match.forEach(m => [logoUrl(data.flyers[m.offer.flyer]), ...tiles(m.offer).map(t => t.url)].forEach(u => u && loadTile(u))); // ready before you lose signal
@@ -134,7 +134,7 @@ function week() {
     big.length > 0 && [h('h2', {}, 'Bigger packs, better value'), h('p.mute', {}, 'You pay more today but less for the amount you get. Not counted in the totals.'),
       big.map(({ item, base, bulk: b }) => h('div.row', {}, pic(b.offer), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, b.offer.name),
         h('div.mute', {}, [`Works out to ${money(b.each)} ${per(item)}, instead of ${base === 'yours' ? '' : 'about '}${money(b.usual)}`, b.offer.member && 'members only', b.check].filter(Boolean).join(' · '))), h('div.num', { style: 'text-align:right' }, money(b.cost))))],
-    pts.length > 0 && [h('h2', {}, s.loblaw ? 'PC Optimum offers' : s.id === 'sobeys' ? 'Scene+ offers' : 'Points offers'), pts.map(extra)],
+    pts.length > 0 && [h('h2', {}, 'PC Optimum offers'), pts.map(extra)],
     other.length > 0 && [h('h2', {}, 'Other offers'), other.map(extra)],
     rest.length > 0 && [h('h2', {}, 'Everything else'), rest.map(line)],
     r.unpriced.length > 0 && h('p.mute', {}, `Not in the totals, because I don’t know the usual price: ${r.unpriced.map(i => i.name).join(', ')}.`),
