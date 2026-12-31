@@ -1,6 +1,6 @@
 import { STAPLES, GROUPS } from './staples.js';
 import { STORES, compare } from './engine.js';
-import { meatDeals } from './meats.js';
+import { meatDeals, saving, cutRules } from './meats.js';
 import { DB_URL } from './config.js';
 import { LiveList, applyAll, flatten } from './sync.js';
 const OWN = /^c\d+$/;
@@ -20,7 +20,7 @@ try { if (trip() && sessionStorage.getItem(KEY + '-back')) tab = 'shop'; session
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { alert('This phone would not save the change. Turn off Private Browsing and try again.'); } };
 function trip() { return saved.custom._trip; }
 // `custom` holds your own items (c123: name) and new names for built-in ones (eggs: name).
-const items = () => [...STAPLES.map(i => ({ ...i, name: saved.custom[i.id] || i.name })), ...Object.entries(saved.custom).filter(([id]) => OWN.test(id)).map(([id, name]) => ({ id, name, unit: 'each', qty: 1, typical: 0 }))].map(i => ({ ...i, on: false, ...saved.items[i.id] }));
+const items = () => [...STAPLES.map(i => ({ ...i, name: saved.custom[i.id] || i.name })), ...Object.entries(saved.custom).filter(([id]) => OWN.test(id)).map(([id, name]) => ({ id, name, unit: 'each', qty: 1, typical: 0, ...cutRules(name) }))].map(i => ({ ...i, on: false, ...saved.items[i.id] }));
 // The one way anything is edited: paths like 'items/eggs/on'. null deletes.
 const change = (updates, redraw = true) => { applyAll(saved, updates); save(); live?.push(updates); if (redraw) draw(); };
 const set = (id, v) => change(Object.fromEntries(Object.entries(v).map(([k, x]) => [`items/${id}/${k}`, x])));
@@ -98,6 +98,9 @@ const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x
   : { yours: 'your regular price', estimate: 'estimated from your other stores', placeholder: 'rough guess' }[x.source];
 const pic = o => o.img && /^https?:\/\//.test(o.img) && h('img', { src: o.img.replace(/^http:/, 'https:'), alt: '', loading: 'lazy', onerror: e => e.target.remove() });
 
+const saves = d => d && [d.save > 0 && h('div.sale', {}, `save ${d.about ? 'about ' : ''}${d.upTo ? 'up to ' : ''}${money(d.save)}${d.perLb ? '/lb' : ''}`), h('div.sale', {}, `${d.upTo ? 'up to ' : ''}${d.pct}% off`)];
+const says = o => o.story && h('div.mute', {}, `Flyer says: ${o.story}`); // the store's own words
+
 const theDay = () => when === 'today' ? iso(new Date()) : iso(sunday());
 const preload = s => s?.match.forEach(m => [logoUrl(data.flyers[m.offer.flyer]), ...tiles(m.offer).map(t => t.url)].forEach(u => u && loadTile(u))); // ready before you lose signal
 function week() {
@@ -117,13 +120,13 @@ function week() {
   const gap = b.total - a.total, close = gap < 5, s = r.stores.find(x => x.id === pick) || a;
   const sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points), big = s.rows.filter(x => x.bulk);
   const per = i => i.unit === 'each' ? 'each' : `per ${i.priceFor || i.unit}`;
-  const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`)));
+  const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), x.deal && says(x.deal.offer), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`), x.saved > 0 && h('div.sale', {}, `${Math.round(x.saved / (x.cost + x.saved) * 100)}% off`)));
   return [...top,
     !a.rows.length ? h('p', {}, 'Your own items have no usual price, so I can’t total them. Pick any store below to shop.') : h('section.hero', {}, h('div', {}, close ? 'Close call, slight edge to' : 'Best place to shop'), h('h1', {}, a.name), h('div.big.num', {}, money(a.total)), h('div', {}, a.rows.some(x => x.base !== 'yours') ? `About ${money(a.without)} without sales, so roughly ${money(a.saved)} saved.` : `${money(a.without)} without sales. You save ${money(a.saved)}.`)),
     h('h2', {}, 'Compare stores'), r.stores.map(x => h('button.store', { 'aria-pressed': String(x === s), onclick: () => { pick = x.id; draw(); } }, h('div', {}, h('b', {}, x.name), h('div.mute', {}, a.rows.length ? `${x.count('sale')} sale item${x.count('sale') === 1 ? '' : 's'}, save ${money(x.saved)}` : `${x.own.length || 'None'} of your items in the flyer`)), a.rows.length > 0 && h('div.num', { style: 'text-align:right' }, h('b', {}, money(x.total)), x !== a && h('div.mute', {}, `+${money(x.total - a.total)}`)))), absent,
     sales.length > 0 && [h('h2', {}, `On sale at ${s.name}`), sales.map(line)],
     s.own.length > 0 && [h('h2', {}, `Your own items in the ${s.name} flyer`), h('p.mute', {}, 'Matched by name only, so check the ad. Not counted in the totals.'),
-      s.own.map(({ item, offer: o }) => h('div.row', {}, pic(o), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, o.name)), h('div.num', {}, money(o.price) + (o.per ? `/${o.per}` : ''))))],
+      s.own.map(({ item, offer: o }) => h('div.row', {}, pic(o), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, o.name), says(o)), h('div.num', { style: 'text-align:right' }, money(o.price) + (o.per ? `/${o.per}` : ''), saves(saving(o)))))],
     big.length > 0 && [h('h2', {}, 'Bigger packs, better value'), h('p.mute', {}, 'You pay more today but less for the amount you get. Not counted in the totals.'),
       big.map(({ item, base, bulk: b }) => h('div.row', {}, pic(b.offer), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, b.offer.name),
         h('div.mute', {}, [`Works out to ${money(b.each)} ${per(item)}, instead of ${base === 'yours' ? '' : 'about '}${money(b.usual)}`, b.offer.member && 'members only', b.check].filter(Boolean).join(' · '))), h('div.num', { style: 'text-align:right' }, money(b.cost))))],
@@ -214,20 +217,20 @@ function meat() {
   if (error) return [...head, h('p', {}, error), h('button.btn', { onclick: load }, 'Try again')];
   if (!data) return [...head, h('p.mute', {}, 'Checking the flyers…')];
   const day = theDay(), all = items(), d = meatDeals(data, day), r = compare([], {}, data, day), known = d.contested;
-  const row = x => h('div.row', {}, pic(x.offer), h('div.g', {}, h('div.n', {}, STORES[x.offer.store].name), h('div.mute', {}, x.offer.name),
+  const row = x => h('div.row.meatrow', {}, pic(x.offer), h('div.g', {}, h('div.n', {}, STORES[x.offer.store].name), h('div.mute', {}, x.offer.name), (!x.deal || x.deal.about) && says(x.offer),
     h('div.mute', {}, [`until ${nice(x.offer.to)}`, x.offer.member && 'members only', x.check, x.offer.note].filter(Boolean).join(' · '))),
-    h('div.num', { style: 'text-align:right' }, x.lb ? h('b', {}, `${x.lb.upTo ? 'from ' : ''}${money(x.lb.each)}/lb`) : h('span.mute', {}, 'weight not given'), !x.offer.per && h('div.mute', {}, `${x.offer.multi ? `${x.offer.multi}/` : ''}${money(x.offer.price)}${x.offer.multi ? '' : ' a pack'}`)));
+    h('div.num', { style: 'text-align:right' }, x.lb ? h('b', {}, `${x.lb.upTo ? 'from ' : ''}${money(x.lb.each)}/lb`) : h('span.mute', {}, 'weight not given'), saves(x.deal), !x.offer.per && h('div.mute', {}, `${x.offer.multi ? `${x.offer.multi}/` : ''}${money(x.offer.price)}${x.offer.multi ? '' : ' a pack'}`)));
   const group = ({ meat: m, ads }) => {
     const i = all.find(a => a.id === m.id) || all.find(a => a.name.toLowerCase() === m.name.toLowerCase()), on = !!i?.on;
-    return [h('div.meathead', {}, h('h2', {}, i?.name || m.name), h('button.btn' + (on ? '.alt' : ''), { 'aria-label': `${on ? 'Remove' : 'Add'} ${m.name}`, onclick: () => on ? set(i.id, { on: false }) : i ? set(i.id, { on: true }) : addNamed(m.name) }, on ? '✓ On list' : 'Add')), ads.map(row)];
+    return [h('div.meathead', {}, h('h3', {}, i?.name || m.name), h('button.btn' + (on ? '.alt' : ''), { 'aria-label': `${on ? 'Remove' : 'Add'} ${m.name}`, onclick: () => on ? set(i.id, { on: false }) : i ? set(i.id, { on: true }) : addNamed(m.name) }, on ? '✓ On list' : 'Add')), ads.map(row)];
   };
   const [w, w2] = d.wins, n = all.filter(i => i.on).length;
-  return [...head, h('p.mute', {}, 'Compared by the pound. These are flyer prices, so check they’re good ones.'), dayPicker(),
+  return [...head, h('p.mute', {}, 'Compared by the pound. Savings come from the flyer. “About” means the flyer doesn’t print one, so it’s against a rough usual price.'), dayPicker(),
     w && h('div.warn', {}, w2?.[1] === w[1] ? `No single store wins: ${d.wins.filter(x => x[1] === w[1]).map(x => STORES[x[0]].name).join(' and ')} are tied.` : `Of the ${known} meats below at more than one store, ${STORES[w[0]].name} is cheapest on ${w[1]}.`),
-    d.meats.map(group),
+    d.groups.length > 1 && h('div.seg.jump', {}, d.groups.map(g => h('button', { onclick: () => main.querySelector(`#m-${g.id}`).scrollIntoView({ behavior: 'smooth' }) }, g.name.split(' ')[0]))),
+    d.groups.map(g => [h('h2.kind', { id: `m-${g.id}` }, g.name), g.meats.map(group)]),
     d.none.length > 0 && h('p.mute', { style: 'margin-top:20px' }, `Not in any flyer: ${d.none.map(m => all.find(i => i.id === m.id).name).join(', ')}.`),
     r.missing.length > 0 && h('p.mute', {}, `No flyer for ${nice(day)} yet: ${r.missing.map(s => STORES[s].name).join(', ')}.`),
-    d.others.length > 0 && [h('h1', { style: 'margin-top:36px' }, 'Also in the flyers'), d.others.map(group)],
     h('div.go', {}, h('button.btn', { onclick: back }, n ? `Back to my list, ${n} item${n > 1 ? 's' : ''}` : 'Back to my list'))];
 }
 function list() {

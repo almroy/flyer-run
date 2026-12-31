@@ -66,6 +66,7 @@ async function loadFlyer(f) {
     const i = details.get(o) || await detail(o);
     o.price = Number(i.current_price) || null;
     o.desc = i.description || ''; o.story = i.sale_story || ''; o.note = i.disclaimer_text || '';
+    if (+i.dollars_off > 0) o.off = +i.dollars_off; if (+i.percent_off > 0) o.pct = +i.percent_off;
     if (/\blb\b/i.test(i.price_text || '') || kgSays(o, i)) o.per = 'lb';
     if (/\/\s*100\s*g\b/i.test(i.price_text || '')) o.per = '100 g';
     // "2/ $10 or $6.29 EA."

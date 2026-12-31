@@ -25,4 +25,4 @@ nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background
 .pm:disabled{background:var(--line);color:var(--mute)}
 .brand{display:flex;align-items:center;gap:14px;margin-bottom:12px}.brand img{border-radius:17px;flex:none}.brand p{margin:0}
 .store.none{border-style:dashed;background:none;color:var(--mute)}
-.meatgo{display:block;width:100%;margin-top:14px;min-height:52px}.meathead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:26px}.meathead h2{margin:0}.meathead .btn{padding:8px 16px}
+.meatgo{display:block;width:100%;margin-top:14px;min-height:52px}.meathead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}.meathead h3{margin:0;font-size:17px}.kind{font-size:24px;margin:36px 0 0;padding-top:12px;border-top:3px solid var(--go);scroll-margin-top:env(safe-area-inset-top)}.jump button{padding:0 4px}.meathead .btn{padding:8px 16px}

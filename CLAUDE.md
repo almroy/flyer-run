@@ -14,3 +14,4 @@
 - Each flyer is fetched on its own (`loadFlyer`), and `combine()` keeps the last good copy of a flyer that is still running if it fails. A store with no flyer is always listed on Best store as "No flyer", never hidden.
 - `app/meats.js` drives "What meat is on sale this week?". Prices are per pound, a range uses the smaller size, and an ad without a weight says so instead of guessing. After changing its filters, read the list it produces from the real flyers: lookalikes (shrimp chips, breaded fish, plant-based beef) are the usual mistake.
 - Tests that only look for headings miss broken rows: check that no screen shows "[object", "undefined" or "NaN", and look at a screenshot of any new screen, all the way down, before pushing.
+- Savings on the meat screen come from what the flyer prints. When it prints none, items with a usual price show "about"; other cuts show no saving. The owner does not want outside price sources (such as Statistics Canada).
