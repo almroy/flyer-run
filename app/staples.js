@@ -28,7 +28,7 @@ export const STAPLES = [
   // One exact product on purpose: never add a swap here.
   s('hashbrown', 'McCain Savoury Herb Potato Patties', '600 g bag', 'g', 600, 4.5, 'mccain', { exact: true, need: 'savou?ry herb|breakfast|d[ée]jeuner|potato patt|9.minute|no.flip', check: ['savou?ry herb', 'check it includes Savoury Herb'] }),
   s('superfries', 'McCain Superfries, Crinkle Cut', '650 g', 'g', 650, 4, 'mccain.*fries|superfries', { not: 'sweet potato', check: ['crinkle', 'check it includes Crinkle Cut'] }),
-  s('breast', 'Chicken breast', '1 kg', 'g', 1000, 17, 'chicken breasts?\\b', { not: 'strips|breaded|stuffed|deli|nugget|sliced' }),
+  s('breast', 'Chicken breast', '1 kg', 'g', 1000, 13, 'chicken breasts?\\b', { not: 'strips|breaded|stuffed|deli|nugget|sliced' }),
   s('beef', 'Ground beef, grass-fed', '900 g', 'g', 900, 16, 'ground beef', { need: 'grass' }),
   s('drumsticks', 'Chicken drumsticks', '1 kg', 'g', 1000, 9, '\\bdrumsticks?\\b', { not: 'breaded|turkey|ice cream|frozen dessert|cone' }),
   s('leanbeef', 'Lean ground beef', '900 g', 'g', 900, 14, '\\blean ground beef', { not: 'pork|plant|beyond|meatball|burger|patties' }),

@@ -94,7 +94,9 @@ async function send(title, url) {
   catch (e) { if (e.name !== 'AbortError') prompt('Copy this link:', url); }
 }
 
-const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x.deal.swap && 'substitute', x.deal.check, x.deal.sizeUnknown && 'size not in flyer', x.deal.offer.per && `priced per ${x.deal.offer.per}`, x.deal.packs > 1 && `${x.deal.packs} packs`, x.deal.offer.multi && `${x.deal.offer.multi} for ${money(x.deal.offer.price)}`, x.deal.offer.note].filter(Boolean).join(' · ')
+const amountOf = ({ qty, amount: a }) => qty * a >= 1000 ? `${+(qty * a / 1000).toFixed(2)} kg` : `${qty * a} g`; // only for items sold by weight
+const flyerPer = x => x.deal?.offer.per && h('div.mute', {}, `${money(x.deal.offer.price)}/${x.deal.offer.per}`); // exactly as the ad prints it
+const why = x => x.source === 'sale' ? [x.deal.offer.member && 'members only', x.deal.swap && 'substitute', x.deal.check, x.deal.sizeUnknown && 'size not in flyer', x.deal.offer.per && `total is for ${amountOf(x.item)}`, x.deal.packs > 1 && `${x.deal.packs} packs`, x.deal.offer.multi && `${x.deal.offer.multi} for ${money(x.deal.offer.price)}`, x.deal.offer.note].filter(Boolean).join(' · ')
   : { yours: 'your regular price', estimate: 'estimated from your other stores', placeholder: 'rough guess' }[x.source];
 const pic = o => o.img && /^https?:\/\//.test(o.img) && h('img', { src: o.img.replace(/^http:/, 'https:'), alt: '', loading: 'lazy', onerror: e => e.target.remove() });
 
@@ -120,7 +122,7 @@ function week() {
   const gap = b.total - a.total, close = gap < 5, s = r.stores.find(x => x.id === pick) || a;
   const sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points), big = s.rows.filter(x => x.bulk);
   const per = i => i.unit === 'each' ? 'each' : `per ${i.priceFor || i.unit}`;
-  const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), x.deal && says(x.deal.offer), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`), x.saved > 0 && h('div.sale', {}, `${Math.round(x.saved / (x.cost + x.saved) * 100)}% off`)));
+  const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), x.deal && says(x.deal.offer), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), flyerPer(x), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`), x.saved > 0 && h('div.sale', {}, `${Math.round(x.saved / (x.cost + x.saved) * 100)}% off`)));
   return [...top,
     !a.rows.length ? h('p', {}, 'Your own items have no usual price, so I can’t total them. Pick any store below to shop.') : h('section.hero', {}, h('div', {}, close ? 'Close call, slight edge to' : 'Best place to shop'), h('h1', {}, a.name), h('div.big.num', {}, money(a.total)), h('div', {}, a.rows.some(x => x.base !== 'yours') ? `About ${money(a.without)} without sales, so roughly ${money(a.saved)} saved.` : `${money(a.without)} without sales. You save ${money(a.saved)}.`)),
     h('h2', {}, 'Compare stores'), r.stores.map(x => h('button.store', { 'aria-pressed': String(x === s), onclick: () => { pick = x.id; draw(); } }, h('div', {}, h('b', {}, x.name), h('div.mute', {}, a.rows.length ? `${x.count('sale')} sale item${x.count('sale') === 1 ? '' : 's'}, save ${money(x.saved)}` : `${x.own.length || 'None'} of your items in the flyer`)), a.rows.length > 0 && h('div.num', { style: 'text-align:right' }, h('b', {}, money(x.total)), x !== a && h('div.mute', {}, `+${money(x.total - a.total)}`)))), absent,
@@ -147,7 +149,7 @@ function shop() {
     return h(got ? 'div.row.got' : 'div.row', {},
       h('label.g.tap', {}, h('input', { type: 'checkbox', checked: got, onchange: e => change({ [`prices/_cart/${i.id}`]: e.target.checked ? 1 : null }) }),
         h('span', {}, h('span.n', {}, i.name, i.qty > 1 && ` × ${i.qty}`), !got && x?.deal && h('span.mute', {}, [x.deal.offer.name, why(x)].filter(Boolean).join(' · ')), !got && own && h('span.mute', {}, `In the flyer, check it’s the right one: ${own.offer.name}, ${money(own.offer.price)}${own.offer.per ? `/${own.offer.per}` : ''}`), !got && m && h('span.sale', {}, `Price match: ${STORES[m.store].name} ad, ${m.offer.multi ? `${m.offer.multi} for ` : ''}${money(m.offer.price)}`))),
-      x && h('div.num', { style: 'text-align:right' }, money(x.cost), !got && x.source === 'sale' && h('div.sale', {}, 'sale')));
+      x && h('div.num', { style: 'text-align:right' }, money(x.cost), !got && flyerPer(x), !got && x.source === 'sale' && h('div.sale', {}, 'sale')));
   };
   const left = want.filter(i => !cart[i.id]), got = want.filter(i => cart[i.id]), known = new Set(Object.values(GROUPS).join(' ').split(' '));
   const sections = [...Object.entries(GROUPS).map(([g, ids]) => [g, ids.split(' ')]), ['Your own items', left.filter(i => !known.has(i.id)).map(i => i.id)]];
