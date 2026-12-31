@@ -120,9 +120,11 @@ function week() {
   if (!a.rows.length && !r.unpriced.length) return [h('h1', {}, 'Nothing to compare yet'), ...top, h('p', {}, 'Tick what you need on the Home tab, then tap Go.')];
   preload(r.stores.find(x => x.id === (pick || a.id)));
   const gap = b.total - a.total, close = gap < 5, s = r.stores.find(x => x.id === pick) || a;
-  const sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.rows.filter(x => x.points), big = s.rows.filter(x => x.bulk);
+  const sales = s.rows.filter(x => x.source === 'sale').sort((x, y) => y.saved - x.saved), rest = s.rows.filter(x => x.source !== 'sale'), pts = s.points.filter(x => x.pts), other = s.points.filter(x => !x.pts), big = s.rows.filter(x => x.bulk);
   const per = i => i.unit === 'each' ? 'each' : `per ${i.priceFor || i.unit}`;
   const line = x => h('div.row', {}, x.deal && pic(x.deal.offer), h('div.g', {}, h('div.n', {}, x.item.name, x.item.qty > 1 && ` × ${x.item.qty}`), x.deal && h('div.mute', {}, x.deal.offer.name), x.deal && says(x.deal.offer), h('div.mute', {}, why(x))), h('div.num', { style: 'text-align:right' }, money(x.cost), flyerPer(x), x.saved > 0 && h('div.sale', {}, `save ${money(x.saved)}`), x.saved > 0 && h('div.sale', {}, `${Math.round(x.saved / (x.cost + x.saved) * 100)}% off`)));
+  const extra = ({ item, offer: o, pts, check }) => h('div.row', {}, h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, o.name), o.story.trim() !== pts && pts && h('div.mute', {}, `Flyer says: ${o.story}`), check && h('div.mute', {}, check)),
+    h('div.num', { style: 'text-align:right' }, h('b', {}, pts || o.story), o.price && h('div.mute', {}, `${o.multi ? `${o.multi} for ` : ''}${money(o.price)}${o.per ? `/${o.per}` : ''}`)));
   return [...top,
     !a.rows.length ? h('p', {}, 'Your own items have no usual price, so I can’t total them. Pick any store below to shop.') : h('section.hero', {}, h('div', {}, close ? 'Close call, slight edge to' : 'Best place to shop'), h('h1', {}, a.name), h('div.big.num', {}, money(a.total)), h('div', {}, a.rows.some(x => x.base !== 'yours') ? `About ${money(a.without)} without sales, so roughly ${money(a.saved)} saved.` : `${money(a.without)} without sales. You save ${money(a.saved)}.`)),
     h('h2', {}, 'Compare stores'), r.stores.map(x => h('button.store', { 'aria-pressed': String(x === s), onclick: () => { pick = x.id; draw(); } }, h('div', {}, h('b', {}, x.name), h('div.mute', {}, a.rows.length ? `${x.count('sale')} sale item${x.count('sale') === 1 ? '' : 's'}, save ${money(x.saved)}` : `${x.own.length || 'None'} of your items in the flyer`)), a.rows.length > 0 && h('div.num', { style: 'text-align:right' }, h('b', {}, money(x.total)), x !== a && h('div.mute', {}, `+${money(x.total - a.total)}`)))), absent,
@@ -132,7 +134,8 @@ function week() {
     big.length > 0 && [h('h2', {}, 'Bigger packs, better value'), h('p.mute', {}, 'You pay more today but less for the amount you get. Not counted in the totals.'),
       big.map(({ item, base, bulk: b }) => h('div.row', {}, pic(b.offer), h('div.g', {}, h('div.n', {}, item.name), h('div.mute', {}, b.offer.name),
         h('div.mute', {}, [`Works out to ${money(b.each)} ${per(item)}, instead of ${base === 'yours' ? '' : 'about '}${money(b.usual)}`, b.offer.member && 'members only', b.check].filter(Boolean).join(' · '))), h('div.num', { style: 'text-align:right' }, money(b.cost))))],
-    pts.length > 0 && [h('h2', {}, s.loblaw ? 'PC Optimum offers' : 'Other offers'), pts.map(x => h('div.row', {}, h('div.g', {}, h('div.n', {}, x.item.name), h('div.mute', {}, x.points.offer.name)), h('div', {}, x.points.offer.story)))],
+    pts.length > 0 && [h('h2', {}, s.loblaw ? 'PC Optimum offers' : s.id === 'sobeys' ? 'Scene+ offers' : 'Points offers'), pts.map(extra)],
+    other.length > 0 && [h('h2', {}, 'Other offers'), other.map(extra)],
     rest.length > 0 && [h('h2', {}, 'Everything else'), rest.map(line)],
     r.unpriced.length > 0 && h('p.mute', {}, `Not in the totals, because I don’t know the usual price: ${r.unpriced.map(i => i.name).join(', ')}.`),
     h('p.mute', {}, `Flyers checked ${new Date(data.updated).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}`),

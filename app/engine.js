@@ -72,6 +72,9 @@ export function regular(item, store, prices) {
   return item.typical > 0 ? { each: item.typical, source: 'placeholder' } : null;
 }
 
+// "Get PC Optimum 1,000 pts when you buy 2" -> "1,000 pts". Null when the ad isn't about points.
+export const pointsIn = (story = '') => { const m = story.match(/([\d,]+)\s*(?:pc optimum\s*|scene\+\s*)?(?:pts|points)\b/i); return m ? `${m[1]} pts` : null; };
+
 export function compare(items, prices, data, day) {
   const offers = activeOffers(data, day), ids = storesWithFlyer(data, day), best = {}, unpriced = [];
   const list = items.filter(i => i.on !== false && i.qty > 0);
@@ -93,7 +96,7 @@ export function compare(items, prices, data, day) {
       const bulk = priced.filter(o => o !== use && !o.swap && o.cost > now && o.least >= need * 1.25).map(o => ({ ...o, each: round(o.cost / o.least * item.amount), usual: round(now / item.qty) }))
         .filter(o => o.each <= o.usual * 0.9).sort((a, b) => a.each - b.each)[0];
       rows[s].push({ item, bulk, cost: use ? use.cost : full, saved: use ? round(Math.max(0, full - use.cost)) : 0,
-        deal: use, base: reg.source, source: use ? 'sale' : reg.source, points: all.find(o => o.cost == null && o.offer.story) });
+        deal: use, base: reg.source, source: use ? 'sale' : reg.source });
     }
   }
   const stores = ids.map(s => {
@@ -110,7 +113,14 @@ export function compare(items, prices, data, day) {
     // Items typed in by hand have no usual price to compare with, so just report the ad.
     // Read straight from the flyers, because per-pound ads can't be priced for an item with no weight.
     const own = unpriced.flatMap(item => { const o = offers.filter(o => o.store === s && o.price && matchType(item, o)).sort((a, b) => a.price - b.price)[0]; return o ? [{ item, offer: o }] : []; });
-    return { id: s, ...STORES[s], rows: r, own, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + (m.iffy ? 0 : m.gain), 0)),
+    // Loyalty points on anything on the list, whether or not the ad also has a price. Other wording is only worth showing when there's no price.
+    const points = list.flatMap(item => { const seen = new Set(); return offers.filter(o => o.store === s && o.story).flatMap(offer => {
+      const pts = pointsIn(offer.story), m = (pts || !offer.price) && matchType(item, offer);
+      if (!m || seen.has(offer.name)) return [];
+      seen.add(offer.name);
+      return [{ item, offer, pts, check: m.swap && item.match ? 'substitute' : item.check && !new RegExp(item.check[0], 'i').test(m.all) ? item.check[1] : '' }];
+    }); });
+    return { id: s, ...STORES[s], rows: r, own, points, total, saved, without: round(total + saved), match, matchGain: round(match.reduce((a, m) => a + (m.iffy ? 0 : m.gain), 0)),
       count: k => r.filter(x => x.source === k).length };
   }).sort((a, b) => a.total - b.total);
   return { stores, unpriced, missing: Object.keys(STORES).filter(s => !ids.includes(s)) };
