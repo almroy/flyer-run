@@ -1,5 +1,5 @@
 import { STAPLES, GROUPS } from './staples.js';
-import { STORES, compare, pointsIn } from './engine.js';
+import { STORES, compare, pointsIn, activeOffers } from './engine.js';
 import { meatDeals, saving, cutRules } from './meats.js';
 import { DB_URL } from './config.js';
 import { LiveList, applyAll, flatten } from './sync.js';
@@ -13,7 +13,7 @@ const h = (tag, props = {}, ...kids) => {
   for (const [k, v] of Object.entries(props)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
   e.append(...kids.flat(Infinity).filter(k => k != null && k !== false)); return e;
 };
-let saved = { items: {}, custom: {}, prices: {} }, data = null, error = '', tab = 'list', pick = null, matching = false, editing = false, when = 'today';
+let saved = { items: {}, custom: {}, prices: {} }, data = null, error = '', tab = 'list', pick = null, matching = false, editing = false, when = 'today', ad = null, adTop = 0;
 try { saved = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 // The app always opens on Home. Only its own update, mid-trip, comes back to the Shopping screen.
 try { if (trip() && sessionStorage.getItem(KEY + '-back')) tab = 'shop'; sessionStorage.removeItem(KEY + '-back'); } catch {}
@@ -213,7 +213,7 @@ function addNamed(name) {
   change({ ...(!have && { [`custom/${id}`]: name }), [`items/${id}/on`]: true });
 }
 // Dinners start here: which meats are in the flyers for shopping day, and what a pound costs. Opens on Sunday, their usual day.
-function openMeat() { tab = 'meat'; when = 'sunday'; draw(true); load(); }
+function openMeat() { tab = 'meat'; ad = null; when = 'sunday'; draw(true); load(); }
 function dayPicker() {
   return h('div.seg', { role: 'group', 'aria-label': 'Shopping day' }, [['today', 'Today'], ['sunday', `Sunday, ${sunday().toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`]].map(([k, l]) => h('button', { 'aria-pressed': String(when === k), onclick: () => { when = k; pick = null; draw(); } }, l)));
 }
@@ -221,8 +221,17 @@ function meat() {
   const back = () => { tab = 'list'; draw(true); }, head = [h('button.btn.alt', { onclick: back }, '‹ Back'), h('h1', { style: 'margin-top:16px' }, 'Meat in the flyers')];
   if (error) return [...head, h('p', {}, error), h('button.btn', { onclick: load }, 'Try again')];
   if (!data) return [...head, h('p.mute', {}, 'Checking the flyers…')];
+  // One ad, shown on its flyer page. Looked up by id, because new flyers can arrive while it's open.
+  const open = ad && activeOffers(data, theDay()).find(o => o.id === ad);
+  if (open) {
+    const close = () => { ad = null; draw(); scrollTo(0, adTop); };
+    return [h('button.btn.alt', { onclick: close }, '‹ Back to meat'), h('section.ad', {},
+      h('div.adhead', {}, h('b', {}, STORES[open.store].name), h('div.adprice.num', {}, `${open.multi ? `${open.multi}/` : ''}${money(open.price)}${open.per ? `/${open.per}` : ''}`)),
+      clip({ offer: open, store: open.store }), h('p.n', {}, open.name), says(open), open.desc && h('p.mute', {}, open.desc))];
+  }
+  ad = null;
   const day = theDay(), all = items(), d = meatDeals(data, day), r = compare([], {}, data, day), known = d.contested;
-  const row = x => h('div.row.meatrow', {}, pic(x.offer), h('div.g', {}, h('div.n', {}, STORES[x.offer.store].name), h('div.mute', {}, x.offer.name), (!x.deal || x.deal.about) && says(x.offer),
+  const row = x => h('button.row.meatrow', { 'aria-label': `See the ${STORES[x.offer.store].name} flyer: ${x.offer.name}`, onclick: () => { ad = x.offer.id; adTop = scrollY; draw(true); } }, pic(x.offer), h('div.g', {}, h('div.n', {}, STORES[x.offer.store].name), h('div.mute', {}, x.offer.name), (!x.deal || x.deal.about) && says(x.offer),
     h('div.mute', {}, [`until ${nice(x.offer.to)}`, x.offer.member && 'members only', x.check, x.offer.note].filter(Boolean).join(' · '))),
     h('div.num', { style: 'text-align:right' }, x.lb ? h('b', {}, `${x.lb.upTo ? 'from ' : ''}${money(x.lb.each)}/lb`) : h('span.mute', {}, 'weight not given'), saves(x.deal), !x.offer.per && h('div.mute', {}, `${x.offer.multi ? `${x.offer.multi}/` : ''}${money(x.offer.price)}${x.offer.multi ? '' : ' a pack'}`)));
   const group = ({ meat: m, ads }) => {
@@ -230,7 +239,7 @@ function meat() {
     return [h('div.meathead', {}, h('h3', {}, i?.name || m.name), h('button.btn' + (on ? '.alt' : ''), { 'aria-label': `${on ? 'Remove' : 'Add'} ${m.name}`, onclick: () => on ? set(i.id, { on: false }) : i ? set(i.id, { on: true }) : addNamed(m.name) }, on ? '✓ On list' : 'Add')), ads.map(row)];
   };
   const [w, w2] = d.wins, n = all.filter(i => i.on).length;
-  return [...head, h('p.mute', {}, 'Compared by the pound. Savings come from the flyer. “About” means the flyer doesn’t print one, so it’s against a rough usual price.'), dayPicker(),
+  return [...head, h('p.mute', {}, 'Compared by the pound. Tap an ad to see it in the flyer. “About” means the flyer prints no saving, so it’s an estimate.'), dayPicker(),
     w && h('div.warn', {}, w2?.[1] === w[1] ? `No single store wins: ${d.wins.filter(x => x[1] === w[1]).map(x => STORES[x[0]].name).join(' and ')} are tied.` : `Of the ${known} meats below at more than one store, ${STORES[w[0]].name} is cheapest on ${w[1]}.`),
     d.groups.length > 1 && h('div.seg.jump', {}, d.groups.map(g => h('button', { onclick: () => main.querySelector(`#m-${g.id}`).scrollIntoView({ behavior: 'smooth' }) }, g.name.split(' ')[0]))),
     d.groups.map(g => [h('h2.kind', { id: `m-${g.id}` }, g.name), g.meats.map(group)]),
@@ -272,7 +281,7 @@ function draw(jump) {
   waiting = false;
   if (tab === 'shop' && !trip()) { tab = 'list'; matching = false; } // finished on the other phone
   main.replaceChildren(...{ week, list, shop, meat }[tab]().flat(Infinity).filter(Boolean));
-  nav.replaceChildren(...[['list', 'Home'], ['week', 'Best store'], trip() && ['shop', 'Shopping']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === (tab === 'meat' ? 'list' : tab) ? 'page' : null, onclick: () => { tab = k; matching = editing = false; draw(true); } }, l)));
+  nav.replaceChildren(...[['list', 'Home'], ['week', 'Best store'], trip() && ['shop', 'Shopping']].filter(Boolean).map(([k, l]) => h('button', { 'aria-current': k === (tab === 'meat' ? 'list' : tab) ? 'page' : null, onclick: () => { tab = k; matching = editing = false; ad = null; draw(true); } }, l)));
   if (jump === true) { scrollTo(0, 0); refresh(); }
 }
 async function load() {
